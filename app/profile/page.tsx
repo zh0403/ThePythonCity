@@ -21,7 +21,6 @@ type ProfileData = {
   gameHistory: Array<{
     session_ID: string
     session_code: string
-    session_name: string | null
     date: string
     players: string[]
     winner: string
@@ -301,7 +300,9 @@ export default function Profile() {
                     Rank #{game.your_rank}
                   </p>
                 </div>
-                <p className="text-xs text-gray-600">{game.players.join(", ")}</p>
+                <p className="text-xs text-gray-600">
+                  Session Code: <span className="font-bold">{game.session_code}</span>
+                </p>
                 <p className="text-xs mt-1">
                   Winner: <span className="font-bold">{game.winner}</span>
                   {" | "}

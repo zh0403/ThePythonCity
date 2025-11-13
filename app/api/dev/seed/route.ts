@@ -386,7 +386,6 @@ export async function POST(req: NextRequest) {
       const { data: createdSession, error: insertSessionError } = await supabase
         .from("game_sessions")
         .insert({
-          session_name: "The Python City: Demo Session",
           session_code: SESSION_CODE,
           status: "waiting",
         })
@@ -394,6 +393,14 @@ export async function POST(req: NextRequest) {
         .single()
       if (insertSessionError) throw insertSessionError
       sessionId = createdSession[sessionIdColumn] as string
+    }
+
+    // Ensure the session has a host assigned (first seeded player)
+    if (playerIds.length > 0 && sessionId) {
+      await supabase
+        .from("game_sessions")
+        .update({ host_ID: playerIds[0] })
+        .eq(sessionIdColumn, sessionId)
     }
 
     await supabase

@@ -1,9 +1,21 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef, useCallback } from "react"
 import { getBrowserSupabase } from "@/lib/supabase"
 import { useSearchParams } from "next/navigation"
+
+const serializePlayers = (list: any[]) =>
+  JSON.stringify(
+    (list || [])
+      .map((player) => ({
+        id: player?.player_ID ?? "",
+        balance: player?.balance ?? 0,
+        position: player?.position ?? 0,
+        propertyCount: player?.properties?.length ?? 0,
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id))
+  )
 
 export default function Lobby() {
   const [session, setSession] = useState<any>(null)
@@ -14,6 +26,48 @@ export default function Lobby() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<string | null>(null)
   const searchParams = useSearchParams()
+  const hasInitialized = useRef(false)
+  const playersSnapshotRef = useRef<string>("")
+  const hostSnapshotRef = useRef<string | null>(null)
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle")
+  const copyTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) {
+        clearTimeout(copyTimeoutRef.current)
+        copyTimeoutRef.current = null
+      }
+    }
+  }, [])
+
+  const handleCopyRoomId = useCallback(async () => {
+    if (!session?.session_code) return
+    try {
+      await navigator.clipboard.writeText(session.session_code)
+      setCopyStatus("copied")
+    } catch (err) {
+      console.error("Copy failed", err)
+      setCopyStatus("error")
+    }
+
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current)
+    copyTimeoutRef.current = setTimeout(() => setCopyStatus("idle"), 2000)
+  }, [session?.session_code])
+
+  const applyPlayerUpdates = useCallback((nextPlayers: any[], nextHostId: string | null) => {
+    const serialized = serializePlayers(nextPlayers)
+    if (serialized !== playersSnapshotRef.current) {
+      playersSnapshotRef.current = serialized
+      setPlayers(nextPlayers)
+    }
+
+    const normalizedHost = nextHostId ?? null
+    if (hostSnapshotRef.current !== normalizedHost) {
+      hostSnapshotRef.current = normalizedHost
+      setHostId(normalizedHost)
+    }
+  }, [])
 
   useEffect(() => {
     // Get current user ID from JWT
@@ -26,18 +80,24 @@ export default function Lobby() {
   }, [])
 
   useEffect(() => {
-    // Get sessionId from URL or sessionStorage (client-side only)
+    // Get sessionId from URL or sessionStorage (client-side only) - only once
+    if (hasInitialized.current) return
+    if (typeof window === "undefined") return
+    
     const urlSessionId = searchParams.get("sessionId")
-    if (urlSessionId) {
+    if (urlSessionId && urlSessionId !== "undefined" && urlSessionId !== sessionId) {
       setSessionId(urlSessionId)
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem("lastSessionId", urlSessionId)
-      }
-    } else if (typeof window !== "undefined") {
+      hasInitialized.current = true
+      sessionStorage.setItem("lastSessionId", urlSessionId)
+    } else if (!sessionId) {
       const stored = sessionStorage.getItem("lastSessionId")
-      if (stored) setSessionId(stored)
+      if (stored && stored !== "undefined") {
+        setSessionId(stored)
+        hasInitialized.current = true
+      }
     }
-  }, [searchParams])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Only run once on mount
 
   useEffect(() => {
     if (!sessionId || sessionId === "undefined") {
@@ -51,64 +111,55 @@ export default function Lobby() {
       setLoading(false)
       return
     }
+    
+    let isMounted = true
     ;(async () => {
       try {
         setLoading(true)
         const sessionRes = await fetch(`/api/sessions/${sessionId}`)
         const sessionData = await sessionRes.json()
+        if (!isMounted) return
         if (!sessionRes.ok) throw new Error(sessionData?.message || "Failed to load session")
         setSession(sessionData.session)
-        setPlayers(sessionData.players || [])
-        setHostId(sessionData.hostId || null)
+        applyPlayerUpdates(sessionData.players || [], sessionData.hostId || null)
         setError("")
       } catch (err: any) {
-        setError(err.message)
+        if (isMounted) setError(err.message)
       } finally {
-        setLoading(false)
+        if (isMounted) setLoading(false)
       }
     })()
-  }, [sessionId])
+    
+    return () => {
+      isMounted = false
+    }
+  }, [sessionId, applyPlayerUpdates])
 
   // Realtime: refresh when players join/leave
   useEffect(() => {
     if (!sessionId || sessionId === "undefined") return
     const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(sessionId)
     if (!isUuid) return
-    const supabase = getBrowserSupabase()
-    const channel = supabase
-      .channel(`lobby-${sessionId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'user_game_sessions', filter: `session_ID=eq.${sessionId}` },
-        async () => {
-          try {
-            const sessionRes = await fetch(`/api/sessions/${sessionId}`)
-            const sessionData = await sessionRes.json()
-            if (sessionRes.ok) {
-              setPlayers(sessionData.players || [])
-              setHostId(sessionData.hostId || null)
-            }
-          } catch {}
+
+    let aborted = false
+    const fetchLatest = async () => {
+      try {
+        const res = await fetch(`/api/sessions/${sessionId}`)
+        const data = await res.json()
+        if (res.ok && !aborted) {
+          applyPlayerUpdates(data.players || [], data.hostId || null)
         }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'player_properties' },
-        async () => {
-          try {
-            const sessionRes = await fetch(`/api/sessions/${sessionId}`)
-            const sessionData = await sessionRes.json()
-            if (sessionRes.ok) {
-              setPlayers(sessionData.players || [])
-            }
-          } catch {}
-        }
-      )
-      .subscribe()
-    return () => {
-      supabase.removeChannel(channel)
+      } catch {}
     }
-  }, [sessionId])
+
+    fetchLatest()
+    const interval = setInterval(fetchLatest, 5000)
+
+    return () => {
+      aborted = true
+      clearInterval(interval)
+    }
+  }, [sessionId, applyPlayerUpdates])
 
   const renderPropertyIndicators = (playerProps: any[]) => {
     const houses = playerProps.reduce((sum, p) => sum + (p.houses || 0), 0)
@@ -155,10 +206,19 @@ export default function Lobby() {
     <div className="pixel-grid max-w-6xl mx-auto" suppressHydrationWarning>
       {/* Room ID Header */}
       <div className="col-span-1 md:col-span-4 pixel-card" style={{ backgroundColor: "var(--day-input)" }}>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
             <p className="subtitle-pixel text-sm mb-1">Room ID</p>
             <p className="title-pixel text-2xl tracking-wide">{session?.session_code ?? "–"}</p>
+      </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleCopyRoomId}
+              className="pixel-button text-xs px-3 py-2"
+              disabled={!session?.session_code}
+            >
+              {copyStatus === "copied" ? "COPIED!" : copyStatus === "error" ? "COPY FAILED" : "COPY"}
+          </button>
           </div>
         </div>
       </div>

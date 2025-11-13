@@ -8,9 +8,9 @@ export type Player = {
 
 export type GameSession = {
   session_ID: string
-  session_name: string | null
   status: "waiting" | "in-progress" | "ended"
   create_time: string
+  host_ID: string | null
 }
 
 export type UserGameSession = {

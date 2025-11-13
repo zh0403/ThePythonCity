@@ -9,6 +9,8 @@ import { QuizApiModal } from "@/components/quiz-api-modal"
 import { getBrowserSupabase } from "@/lib/supabase"
 import { ActionTimer } from "@/components/action-timer"
 import { useActionTimer, TimerPhase } from "@/lib/use-action-timer"
+import { GameBoard } from "@/components/game-board"
+import { TOKEN_COLORS } from "@/components/player-token"
 
 type PropertyResolution =
   | {
@@ -36,7 +38,27 @@ const PHASE_LABELS: Record<TimerPhase, string> = {
   upgrade: "Upgrade Property",
 }
 
-export default function GameBoard() {
+const serializePlayers = (players: any[]) =>
+  JSON.stringify(
+    (players || [])
+      .map((player) => ({
+        id: player?.player_ID ?? "",
+        balance: player?.balance ?? 0,
+        position: player?.position ?? 0,
+        propertyCount: player?.properties?.length ?? 0,
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id))
+  )
+
+const serializeSessionMeta = (session: any) =>
+  JSON.stringify({
+    sessionId: session?.session_ID ?? "",
+    status: session?.status ?? "",
+    publicPool: session?.public_pool ?? 0,
+    host: session?.host_ID ?? "",
+  })
+
+export default function GamePage() {
   const searchParams = useSearchParams()
   const sessionId = searchParams.get("sessionId")
   const [session, setSession] = useState<any>(null)
@@ -55,12 +77,56 @@ export default function GameBoard() {
   const [queuedTurnIndex, setQueuedTurnIndex] = useState<number | null>(null)
   const [activeResolution, setActiveResolution] = useState<PropertyResolution | null>(null)
   const [isResolvingTile, setIsResolvingTile] = useState(false)
+  const [publicPool, setPublicPool] = useState<number>(0)
+  const [gameEnded, setGameEnded] = useState(false)
+  const [availableProperties, setAvailableProperties] = useState<Array<{ property_ID: string; property_name: string; cost: number; rent: number }>>([])
+  const [showTestMode, setShowTestMode] = useState(true) // Enable test mode by default
   const playerCount = players.length
   const currentPlayer = playerCount > 0 ? players[turnIndex % playerCount] : null
+
+  const playersSnapshotRef = useRef<string>("")
+  const sessionSnapshotRef = useRef<string>("")
+  const availablePropertiesRef = useRef<string>("")
+
+  const applyAvailableProperties = useCallback((list: Array<{ property_ID: string; property_name: string; cost: number; rent: number }>) => {
+    const normalized = (list || []).map((prop) => ({
+      id: prop.property_ID,
+      cost: prop.cost,
+      rent: prop.rent,
+    }))
+    const serialized = JSON.stringify(normalized.sort((a, b) => a.id.localeCompare(b.id)))
+    if (serialized !== availablePropertiesRef.current) {
+      availablePropertiesRef.current = serialized
+      setAvailableProperties(list || [])
+    }
+  }, [])
 
   const logEvent = useCallback((entry: string) => {
     setTurnHistory((prev) => [entry, ...prev].slice(0, 20))
   }, [])
+
+  const applySessionData = useCallback(
+    (payload: { session?: any; players?: any[] }) => {
+      if (!payload) return
+
+      const playersList = payload.players || []
+      const serializedPlayers = serializePlayers(playersList)
+      if (serializedPlayers !== playersSnapshotRef.current) {
+        playersSnapshotRef.current = serializedPlayers
+        setPlayers(playersList)
+      }
+
+      if (payload.session) {
+        const serializedSession = serializeSessionMeta(payload.session)
+        if (serializedSession !== sessionSnapshotRef.current) {
+          sessionSnapshotRef.current = serializedSession
+          setSession(payload.session)
+          setPublicPool(payload.session?.public_pool ?? 0)
+        }
+      }
+    },
+    []
+  )
 
   const startTurn = useCallback(
     (index: number) => {
@@ -112,9 +178,9 @@ export default function GameBoard() {
   }, [queuedTurnIndex, players.length, startTurn])
 
   const handleDiceSubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
+    async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault()
-      if (!currentPlayer) return
+      if (!currentPlayer || !sessionId) return
 
       const roll = parseInt(diceInput, 10)
       if (Number.isNaN(roll) || roll < 2 || roll > 12) {
@@ -124,6 +190,8 @@ export default function GameBoard() {
 
       const playerName = currentPlayer.username ?? `Player ${turnIndex + 1}`
       const currentIndex = turnIndex
+      const currentPosition = currentPlayer.position ?? 0
+      const newPosition = (currentPosition + roll) % 40
 
       setActiveResolution(null)
       setScannedPropertyId(null)
@@ -132,7 +200,22 @@ export default function GameBoard() {
       setLastRoll(roll)
       setDiceInput("")
       setTurnPhase("property")
-      logEvent(`${playerName} rolled a ${roll}. Resolve the tile.`)
+      logEvent(`${playerName} rolled a ${roll}. Moving to tile ${newPosition + 1}. Resolve the tile.`)
+
+      // Update position in database
+      try {
+        const res = await fetch("/api/turns/update-position", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, position: newPosition }),
+        })
+        if (!res.ok) {
+          const data = await res.json()
+          logEvent(`Failed to update position: ${data?.message || "Unknown error"}`)
+        }
+      } catch (err: any) {
+        logEvent(`Error updating position: ${err?.message || "Unknown error"}`)
+      }
 
       startTimer({
         phase: "property",
@@ -147,7 +230,7 @@ export default function GameBoard() {
         },
       })
     },
-    [currentPlayer, diceInput, logEvent, resetTimer, setQueuedTurnIndex, startTimer, turnIndex]
+    [currentPlayer, diceInput, logEvent, resetTimer, sessionId, setQueuedTurnIndex, startTimer, turnIndex]
   )
 
   const handleCompleteCurrentPhase = useCallback(() => {
@@ -163,34 +246,75 @@ export default function GameBoard() {
   }, [currentPlayer, logEvent, resetTimer, turnIndex, turnPhase])
 
   const handleQuizAnswered = useCallback(
-    (isCorrect: boolean) => {
-      if (!currentPlayer) return
+    async (isCorrect: boolean) => {
+      if (!currentPlayer || !sessionId || !activeResolution) return
       const actingIndex = turnIndex
       const playerName = currentPlayer.username ?? `Player ${actingIndex + 1}`
 
-      if (activeResolution?.status === "unowned") {
-        if (isCorrect) {
-          logEvent(`${playerName} cleared the quiz for ${activeResolution.property.name}. Ready to purchase!`)
-        } else {
-          logEvent(`${playerName} missed the quiz for ${activeResolution.property.name}. Opportunity skipped.`)
+      resetTimer()
+      setScannedPropertyId(null)
+
+      try {
+        if (activeResolution.status === "unowned") {
+          // Unowned property - wrong answer or timeout means no purchase
+          if (!isCorrect) {
+            logEvent(`${playerName} missed the quiz for ${activeResolution.property.name}. Purchase opportunity skipped.`)
+          } else {
+            logEvent(`${playerName} cleared the quiz for ${activeResolution.property.name}. Ready to purchase!`)
+          }
+          // Process penalty (even if correct, to track in system)
+          const res = await fetch("/api/turns/process-penalty", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sessionId,
+              propertyId: activeResolution.property.id,
+              isCorrect,
+              isTimeout: false,
+            }),
+          })
+          const data = await res.json()
+          if (res.ok && data.publicPool !== undefined) {
+            setPublicPool(data.publicPool)
+          }
+        } else if (activeResolution.status === "pay_rent") {
+          // Process rent payment with penalty if wrong
+          const res = await fetch("/api/turns/process-penalty", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sessionId,
+              propertyId: activeResolution.property.id,
+              isCorrect,
+              isTimeout: false,
+            }),
+          })
+          const data = await res.json()
+          if (!res.ok) throw new Error(data?.message || "Failed to process penalty")
+
+          if (data.isBankrupt) {
+            logEvent(`🚨 ${playerName} is BANKRUPT! Game ending...`)
+            setGameEnded(true)
+            // Refresh players to get updated balances
+            const sessionRes = await fetch(`/api/sessions/${sessionId}`)
+            const sessionData = await sessionRes.json()
+            if (sessionRes.ok) setPlayers(sessionData.players || [])
+          } else {
+            logEvent(data.message || `${playerName} ${isCorrect ? "paid rent" : "incurred penalty"}.`)
+            if (data.publicPool !== undefined) {
+              setPublicPool(data.publicPool)
+            }
+          }
         }
-      } else if (activeResolution?.status === "pay_rent") {
-        if (isCorrect) {
-          logEvent(`${playerName} handled ${activeResolution.property.name}'s challenge successfully.`)
-        } else {
-          logEvent(`${playerName} failed the quiz for ${activeResolution.property.name}. Penalties will apply soon.`)
-        }
-      } else {
-        logEvent(`${playerName} completed the quiz.`)
+      } catch (err: any) {
+        logEvent(`Error processing penalty: ${err?.message || "Unknown error"}`)
       }
 
-      setScannedPropertyId(null)
       setActiveResolution(null)
-      resetTimer()
       setTurnPhase("idle")
       setQueuedTurnIndex(actingIndex + 1)
     },
-    [activeResolution, currentPlayer, logEvent, resetTimer, turnIndex]
+    [activeResolution, currentPlayer, logEvent, resetTimer, sessionId, turnIndex]
   )
 
   useEffect(() => {
@@ -211,16 +335,26 @@ export default function GameBoard() {
         const sessionRes = await fetch(`/api/sessions/${sessionId}`)
         const sessionData = await sessionRes.json()
         if (!sessionRes.ok) throw new Error(sessionData?.message || "Failed to load session")
-        setSession(sessionData.session)
-        setPlayers(sessionData.players || [])
+        applySessionData({ session: sessionData.session, players: sessionData.players || [] })
         setError("")
+        
+        // Fetch available properties for test mode
+        try {
+          const propsRes = await fetch(`/api/properties?session_id=${sessionId}`)
+          const propsData = await propsRes.json()
+          if (propsRes.ok && propsData.properties) {
+            applyAvailableProperties(propsData.properties)
+          }
+        } catch (err) {
+          console.error("Failed to fetch properties:", err)
+        }
       } catch (err: any) {
         setError(err.message)
       } finally {
         setLoading(false)
       }
     })()
-  }, [sessionId])
+  }, [sessionId, applySessionData, applyAvailableProperties])
 
   // Realtime: players/ownership
   useEffect(() => {
@@ -228,33 +362,73 @@ export default function GameBoard() {
     const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(sessionId)
     if (!isUuid) return
     const supabase = getBrowserSupabase()
+    let isMounted = true
+    let debounceTimer: NodeJS.Timeout | null = null
+
     const channel = supabase
       .channel(`game-${sessionId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_game_sessions', filter: `session_ID=eq.${sessionId}` },
         async () => {
-          try {
-            const res = await fetch(`/api/sessions/${sessionId}`)
-            const data = await res.json()
-            if (res.ok) setPlayers(data.players || [])
-          } catch {}
+          if (!isMounted) return
+          if (debounceTimer) clearTimeout(debounceTimer)
+          debounceTimer = setTimeout(async () => {
+            if (!isMounted) return
+            try {
+              const res = await fetch(`/api/sessions/${sessionId}`)
+              const data = await res.json()
+              if (res.ok && isMounted) {
+                applySessionData({ session: data.session, players: data.players || [] })
+                const bankruptPlayer = (data.players || []).find((p: any) => (p.balance ?? 0) < 0)
+                if (bankruptPlayer && !gameEnded) {
+                  setGameEnded(true)
+                  logEvent(`🚨 ${bankruptPlayer.username || "A player"} is BANKRUPT! Game ending...`)
+                }
+              }
+            } catch {}
+          }, 250)
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'player_properties' },
         async () => {
+          if (!isMounted) return
+          if (debounceTimer) clearTimeout(debounceTimer)
+          debounceTimer = setTimeout(async () => {
+            if (!isMounted) return
+            try {
+              const res = await fetch(`/api/sessions/${sessionId}`)
+              const data = await res.json()
+              if (res.ok && isMounted) {
+                applySessionData({ session: data.session, players: data.players || [] })
+              }
+            } catch {}
+          }, 250)
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'game_sessions', filter: `session_ID=eq.${sessionId}` },
+        async () => {
+          if (!isMounted) return
           try {
             const res = await fetch(`/api/sessions/${sessionId}`)
             const data = await res.json()
-            if (res.ok) setPlayers(data.players || [])
+            if (res.ok && isMounted) {
+              applySessionData({ session: data.session, players: data.players || [] })
+            }
           } catch {}
         }
       )
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [sessionId])
+    return () => {
+      isMounted = false
+      if (debounceTimer) clearTimeout(debounceTimer)
+      supabase.removeChannel(channel)
+    }
+  }, [sessionId, applySessionData, gameEnded, logEvent])
 
   const handleScan = useCallback(
     async (text: string) => {
@@ -330,8 +504,40 @@ export default function GameBoard() {
         startTimer({
           phase: "quiz",
           duration: 60,
-          onExpire: () => {
-            logEvent(`${actingPlayerName}'s quiz timer expired. Action skipped.`)
+          onExpire: async () => {
+            logEvent(`${actingPlayerName}'s quiz timer expired. Processing timeout penalty...`)
+            // Process timeout as wrong answer
+            if (data.status === "pay_rent" || data.status === "unowned") {
+              try {
+                const res = await fetch("/api/turns/process-penalty", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    sessionId,
+                    propertyId: data.property.id,
+                    isCorrect: false,
+                    isTimeout: true,
+                  }),
+                })
+                const penaltyData = await res.json()
+                if (res.ok) {
+                  if (penaltyData.isBankrupt) {
+                    logEvent(`🚨 ${actingPlayerName} is BANKRUPT! Game ending...`)
+                    setGameEnded(true)
+                    const sessionRes = await fetch(`/api/sessions/${sessionId}`)
+                    const sessionData = await sessionRes.json()
+                    if (sessionRes.ok) setPlayers(sessionData.players || [])
+                  } else {
+                    logEvent(penaltyData.message || "Timeout penalty applied.")
+                    if (penaltyData.publicPool !== undefined) {
+                      setPublicPool(penaltyData.publicPool)
+                    }
+                  }
+                }
+              } catch (err: any) {
+                logEvent(`Error processing timeout penalty: ${err?.message || "Unknown error"}`)
+              }
+            }
             setScannedPropertyId(null)
             setActiveResolution(null)
             setTurnPhase("idle")
@@ -376,7 +582,7 @@ export default function GameBoard() {
     for (let i = 0; i < hotels; i++) {
       indicators.push(
         <div key={`hotel-${i}`} className="w-3 h-3 rounded-full" style={{ backgroundColor: "#22c55e" }} />
-      )
+        )
     }
     
     // Empty gray squares for remaining slots (up to 8 total)
@@ -384,13 +590,13 @@ export default function GameBoard() {
     const maxSlots = 8
     for (let i = total; i < maxSlots; i++) {
       indicators.push(
-        <div
+          <div
           key={`empty-${i}`}
-          className="w-3 h-3 border-2"
-          style={{ borderColor: "#d1d5db", backgroundColor: "transparent" }}
+            className="w-3 h-3 border-2"
+            style={{ borderColor: "#d1d5db", backgroundColor: "transparent" }}
         />
-      )
-    }
+        )
+      }
     
     return indicators.length > 0 ? (
       <div className="flex flex-wrap gap-1">{indicators}</div>
@@ -407,58 +613,6 @@ export default function GameBoard() {
         </div>
       )}
 
-      <div className="col-span-1 md:col-span-4 pixel-card">
-        <h2 className="subtitle-pixel text-base mb-2">CURRENT TURN</h2>
-        {currentPlayer ? (
-          <>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-              <div>
-                <p className="text-sm font-bold uppercase tracking-wide">
-                  {currentPlayer.username || `Player ${turnIndex + 1}`}
-                </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  Phase: {PHASE_LABELS[turnPhase] ?? "Idle"}
-                </p>
-              </div>
-              {lastRoll !== null && turnPhase !== "dice" && (
-                <span className="text-xs text-gray-500">Last roll: {lastRoll}</span>
-              )}
-            </div>
-
-            {turnPhase === "dice" ? (
-              <form onSubmit={handleDiceSubmit} className="mt-3 flex flex-col md:flex-row gap-2 md:items-center">
-                <input
-                  type="number"
-                  min={2}
-                  max={12}
-                  required
-                  value={diceInput}
-                  onChange={(event) => setDiceInput(event.target.value)}
-                  className="pixel-border border px-3 py-2 w-full md:w-32 focus:outline-none focus:ring-2 focus:ring-[var(--day-primary)]"
-                  placeholder="Enter roll (2-12)"
-                />
-                <button type="submit" className="pixel-button md:w-auto">
-                  Submit Roll
-                </button>
-              </form>
-            ) : turnPhase === "idle" ? (
-              <p className="mt-3 text-xs text-gray-600">Preparing the next turn...</p>
-            ) : (
-              <div className="mt-3 space-y-2">
-                <p className="text-xs text-gray-600">
-                  Resolve the current phase before time runs out. (Temp control) Click when complete to pass the turn.
-                </p>
-                <button onClick={handleCompleteCurrentPhase} className="pixel-button text-xs w-full md:w-auto">
-                  Complete Current Phase
-                </button>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-gray-600">Waiting for players to join...</p>
-        )}
-      </div>
-
       {/* Room ID Header */}
       <div className="col-span-1 md:col-span-4 pixel-card" style={{ backgroundColor: "var(--day-input)" }}>
         <div className="flex items-center justify-between">
@@ -466,13 +620,38 @@ export default function GameBoard() {
             <p className="subtitle-pixel text-sm mb-1">Room ID</p>
             <p className="title-pixel text-2xl tracking-wide">{session?.session_code ?? "–"}</p>
           </div>
+          <div className="text-right">
+            <p className="subtitle-pixel text-sm mb-1">Public Pool</p>
+            <p className="title-pixel text-2xl tracking-wide" style={{ color: "var(--day-accent-2)" }}>
+              ${publicPool.toLocaleString()}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Player Panels - Horizontal Grid (max 4) */}
+      {/* Combined CURRENT TURN & GAME DASHBOARD */}
       <div className="col-span-1 md:col-span-4 pixel-card">
         <h2 className="subtitle-pixel text-base mb-4">GAME DASHBOARD</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        {currentPlayer && (
+          <div className="mb-4 p-3 pixel-border border" style={{ backgroundColor: "var(--day-primary)", color: "white" }}>
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+              <div>
+                <p className="text-sm font-bold uppercase tracking-wide">
+                  CURRENT TURN: {currentPlayer.username || `Player ${turnIndex + 1}`}
+                </p>
+                <p className="text-xs opacity-90 mt-1">
+                  Phase: {PHASE_LABELS[turnPhase] ?? "Idle"}
+                </p>
+                {lastRoll !== null && turnPhase !== "dice" && (
+                  <p className="text-xs opacity-75 mt-1">Last roll: {lastRoll}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-4">
           {loading ? (
             <div className="col-span-full">
               <p className="text-xs">Loading players...</p>
@@ -483,22 +662,43 @@ export default function GameBoard() {
             </div>
           ) : (
             players.slice(0, 4).map((player, idx) => {
+              const isCurrentPlayer = player.player_ID === currentPlayer?.player_ID
+              const playerColor = TOKEN_COLORS[idx % TOKEN_COLORS.length]
               return (
-                <div key={player.player_ID} className="pixel-border border p-4" style={{ minHeight: "200px" }}>
-                  <div className="mb-3">
-                    <p className="font-bold text-sm uppercase tracking-wide">
-                      Player {idx + 1}
-                    </p>
-                    <p className="text-xs text-gray-600">{player.username || `Player ${idx + 1}`}</p>
+                <div
+                  key={player.player_ID}
+                  className="pixel-border border p-4"
+                  style={{
+                    minHeight: "200px",
+                    backgroundColor: isCurrentPlayer ? "var(--day-primary)" : "var(--day-card)",
+                    color: isCurrentPlayer ? "white" : "var(--day-fg)",
+                    borderWidth: isCurrentPlayer ? "4px" : "2px",
+                    borderColor: isCurrentPlayer ? "var(--day-accent-2)" : "var(--day-border)",
+                  }}
+                >
+                  <div className="mb-3 flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-sm uppercase tracking-wide">
+                        Player {idx + 1}
+                      </p>
+                      <p className="text-xs opacity-90">{player.username || `Player ${idx + 1}`}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="inline-flex h-5 w-5 rounded-full border-2"
+                        style={{ backgroundColor: playerColor, borderColor: isCurrentPlayer ? "#FBBF24" : "#1F2937" }}
+                        title="Token colour"
+                      />
+                    </div>
                   </div>
                   <div className="mb-3">
-                    <p className="text-xs text-gray-600 mb-1">Balance:</p>
-                    <p className="font-bold" style={{ color: "var(--day-accent-2)" }}>
+                    <p className="text-xs opacity-75 mb-1">Balance:</p>
+                    <p className="font-bold" style={{ color: isCurrentPlayer ? "var(--day-accent-2)" : "var(--day-accent-2)" }}>
                       ${player.balance?.toLocaleString?.() ?? player.balance}
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-gray-600 mb-2">Property:</p>
+                    <p className="text-xs opacity-75 mb-2">Properties:</p>
                     <div className="min-h-16">
                       {renderPropertyIndicators(player.properties || [])}
                     </div>
@@ -508,42 +708,163 @@ export default function GameBoard() {
             })
           )}
         </div>
+
+        {/* Dice Input at Bottom */}
+        {currentPlayer && turnPhase === "dice" && (
+          <div className="mt-4 pt-4 border-t" style={{ borderColor: "var(--day-border)" }}>
+            <form onSubmit={handleDiceSubmit} className="flex flex-col md:flex-row gap-2 md:items-center">
+              <input
+                type="number"
+                min={2}
+                max={12}
+                required
+                value={diceInput}
+                onChange={(event) => setDiceInput(event.target.value)}
+                className="pixel-border border px-3 py-2 w-full md:w-32 focus:outline-none focus:ring-2 focus:ring-[var(--day-primary)]"
+                placeholder="Enter roll (2-12)"
+              />
+              <button type="submit" className="pixel-button md:w-auto">
+                Submit Roll
+              </button>
+            </form>
+          </div>
+        )}
+        {currentPlayer && turnPhase !== "dice" && turnPhase !== "idle" && (
+          <div className="mt-4 pt-4 border-t" style={{ borderColor: "var(--day-border)" }}>
+            <div className="space-y-2">
+              <p className="text-xs text-gray-600">
+                Resolve the current phase before time runs out. (Temp control) Click when complete to pass the turn.
+              </p>
+              <button onClick={handleCompleteCurrentPhase} className="pixel-button text-xs w-full md:w-auto">
+                Complete Current Phase
+              </button>
+            </div>
+          </div>
+        )}
+        {!currentPlayer && (
+          <div className="mt-4 pt-4 border-t" style={{ borderColor: "var(--day-border)" }}>
+            <p className="text-sm text-gray-600">Waiting for players to join...</p>
+          </div>
+        )}
       </div>
 
-      {/* Turn Log & Guide */}
+      {/* Game Board */}
       <div className="col-span-1 md:col-span-4 pixel-card">
-        <h2 className="subtitle-pixel text-base mb-3">TURN LOG & GUIDE</h2>
-        <div className="pixel-border border p-3 text-xs" style={{ backgroundColor: "var(--day-input)" }}>
-          <h3 className="subtitle-pixel text-xs uppercase text-gray-600">Turn Log</h3>
-          <ul className="mt-2 space-y-1 max-h-36 overflow-y-auto text-gray-700">
-            {turnHistory.length === 0 ? (
-              <li>No actions logged yet.</li>
-            ) : (
-              turnHistory.map((entry, idx) => <li key={`${entry}-${idx}`}>{entry}</li>)
-            )}
-          </ul>
-        </div>
-        <div className="pixel-border border p-3 text-xs mt-3" style={{ backgroundColor: "var(--day-input)" }}>
-          {error ? (
-            <p style={{ color: "var(--day-error)" }}>Error: {error}</p>
-          ) : (
-            <ol className="list-decimal list-inside space-y-1 text-gray-600">
-              <li>Roll the dice and enter the total within 60 seconds.</li>
-              <li>Resolve the landed tile (QR scan, rent, upgrades) before the timer expires.</li>
-              <li>Answer quizzes quickly—timeouts or wrong answers will auto-skip (penalties coming soon).</li>
-            </ol>
-          )}
+        <h2 className="subtitle-pixel text-base mb-3">GAME BOARD</h2>
+        <GameBoard players={players} currentPlayerId={currentPlayer?.player_ID} />
+      </div>
+
+      {/* Game Rules */}
+      <div className="col-span-1 md:col-span-4 pixel-card">
+        <h2 className="subtitle-pixel text-base mb-3">GAME RULES</h2>
+        <div className="pixel-border border p-3 text-xs space-y-2" style={{ backgroundColor: "var(--day-input)" }}>
+          <ol className="list-decimal list-inside space-y-2 text-gray-600">
+            <li>Roll the dice and enter the total within 60 seconds. Missing the timer skips your turn.</li>
+            <li>Move your token to the tile and scan the QR code to verify the landing tile.</li>
+            <li>
+              Unowned property: answer the quiz correctly to unlock the purchase option. Wrong or timeout means no purchase.
+            </li>
+            <li>
+              Opponent-owned property: pay rent. Wrong quiz answers or timeouts charge 1.5× rent and add the extra to the public pool.
+            </li>
+            <li>
+              Your property: automatic check. Use the upgrade flow when prompted after scans.
+            </li>
+            <li>
+              Bankrupt players end the game. Highest balance (plus property value) wins the final summary.
+            </li>
+          </ol>
+          {error && <p style={{ color: "var(--day-error)" }}>Error: {error}</p>}
         </div>
       </div>
+
+      {/* Game Ended Banner */}
+      {gameEnded && (
+        <div className="col-span-1 md:col-span-4 pixel-card" style={{ backgroundColor: "var(--day-error)", color: "white" }}>
+          <h2 className="subtitle-pixel text-lg mb-2">🚨 GAME ENDED - BANKRUPTCY DETECTED</h2>
+          <p className="text-sm">A player has gone bankrupt. Final scores will be calculated.</p>
+        </div>
+      )}
+
+      {/* Test Mode Panel */}
+      {showTestMode && !gameEnded && availableProperties.length > 0 && (
+        <div className="col-span-1 md:col-span-4 pixel-card" style={{ backgroundColor: "var(--day-input)" }}>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="subtitle-pixel text-base">🧪 TEST MODE</h2>
+            <button
+              onClick={() => setShowTestMode(false)}
+              className="pixel-button text-xs px-2 py-1"
+            >
+              Hide
+            </button>
+          </div>
+          <p className="text-xs text-gray-600 mb-3">
+            Simulate property scans to test the quiz system without physical QR codes. First roll dice, then click a property button.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {availableProperties.slice(0, 6).map((prop) => {
+              const isOwned = players.some((p) => 
+                p.properties?.some((pp: any) => pp.property_ID === prop.property_ID)
+              )
+              const owner = players.find((p) => 
+                p.properties?.some((pp: any) => pp.property_ID === prop.property_ID)
+              )
+              return (
+                <button
+                  key={prop.property_ID}
+                  onClick={() => {
+                    if (turnPhase === "property" || turnPhase === "idle") {
+                      // Simulate scanning this property
+                      const fakeQR = `propertyId=${prop.property_ID}`
+                      handleScan(fakeQR)
+                    } else {
+                      alert("Please roll dice first, then click a property during the 'Resolve Tile' phase")
+                    }
+                  }}
+                  disabled={turnPhase !== "property" && turnPhase !== "idle"}
+                  className="pixel-border border p-2 text-left text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: isOwned ? "var(--day-warning)" : "var(--day-success)",
+                    color: "white",
+                  }}
+                >
+                  <div className="font-bold">{prop.property_name}</div>
+                  <div className="text-xs opacity-90">
+                    {isOwned ? `Owned by ${owner?.username || "Player"}` : "Unowned"}
+                  </div>
+                  <div className="text-xs opacity-75">Rent: ${prop.rent} | Cost: ${prop.cost}</div>
+                </button>
+              )
+            })}
+          </div>
+          {availableProperties.length > 6 && (
+            <p className="text-xs text-gray-500 mt-2">Showing first 6 properties. More available in database.</p>
+          )}
+        </div>
+      )}
+
+      {/* Show Test Mode Button if hidden */}
+      {!showTestMode && !gameEnded && availableProperties.length > 0 && (
+        <div className="col-span-1 md:col-span-4">
+          <button
+            onClick={() => setShowTestMode(true)}
+            className="pixel-button w-full text-sm"
+          >
+            🧪 Show Test Mode
+          </button>
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="col-span-1 md:col-span-4 flex gap-2">
         <Link href="/" className="pixel-button flex-1 text-center font-bold">
           QUIT
         </Link>
-        <button className="pixel-button flex-1 font-bold" onClick={() => setShowScanner(true)}>
-          SCAN QR
-        </button>
+        {!gameEnded && (
+          <button className="pixel-button flex-1 font-bold" onClick={() => setShowScanner(true)}>
+            SCAN QR
+          </button>
+        )}
       </div>
 
       {/* QR Scanner */}

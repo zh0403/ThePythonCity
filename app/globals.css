@@ -423,6 +423,55 @@ body.dark .subtitle-pixel {
   margin-top: 0.25rem;
 }
 
+/* Game Board Styles */
+.board-tile {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.board-tile:hover {
+  transform: scale(1.02);
+  box-shadow: 4px 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+.board-corner {
+  font-weight: bold;
+  text-align: center;
+}
+
+.board-property {
+  position: relative;
+}
+
+.player-token {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  transition: transform 0.3s ease;
+  z-index: 10;
+}
+
+.player-token:hover {
+  transform: scale(1.2);
+  z-index: 20;
+}
+
+.game-board-container {
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .board-tile {
+    font-size: 0.5rem !important;
+    padding: 0.15rem !important;
+    min-height: 40px !important;
+  }
+  
+  .player-token {
+    width: 12px;
+    height: 12px;
+  }
+}
+
 .mt-2 {
   margin-top: 0.5rem;
 }

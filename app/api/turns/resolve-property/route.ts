@@ -74,37 +74,21 @@ export async function POST(req: NextRequest) {
 
     const rent = Number(property.rent ?? 0)
 
-    const { data: ownerSession, error: ownerSessionErr } = await supabase
-      .from("user_game_sessions")
-      .select("balance")
-      .eq("player_ID", ownership.player_ID)
-      .eq("session_ID", sessionId)
-      .single()
-
-    if (ownerSessionErr || !ownerSession) {
-      return NextResponse.json({ message: "Owner not part of session" }, { status: 400 })
-    }
-
-    const updatedPlayerBalance = Number(playerSession.balance ?? 0) - rent
-    const updatedOwnerBalance = Number(ownerSession.balance ?? 0) + rent
-
-    await supabase
-      .from("user_game_sessions")
-      .update({ balance: updatedPlayerBalance })
-      .eq("player_ID", auth.payload.playerId)
-      .eq("session_ID", sessionId)
-
-    await supabase
-      .from("user_game_sessions")
-      .update({ balance: updatedOwnerBalance })
-      .eq("player_ID", ownership.player_ID)
-      .eq("session_ID", sessionId)
+    // Don't deduct rent yet - wait for quiz result
+    // Rent will be processed after quiz (with 1.5x penalty if wrong)
 
     const { data: ownerPlayer } = await supabase
       .from("players")
       .select("username")
       .eq("player_ID", ownership.player_ID)
       .maybeSingle()
+
+    const { data: ownerSession } = await supabase
+      .from("user_game_sessions")
+      .select("balance")
+      .eq("player_ID", ownership.player_ID)
+      .eq("session_ID", sessionId)
+      .single()
 
     return NextResponse.json({
       status: "pay_rent",
@@ -117,10 +101,10 @@ export async function POST(req: NextRequest) {
       owner: {
         player_ID: ownership.player_ID,
         username: ownerPlayer?.username ?? "Unknown",
-        balance: updatedOwnerBalance,
+        balance: ownerSession?.balance ?? 0,
       },
       rentCharged: rent,
-      playerBalance: updatedPlayerBalance,
+      playerBalance: playerSession.balance,
     })
   } catch (err: any) {
     return NextResponse.json({ message: err?.message || "Failed to resolve property" }, { status: 400 })

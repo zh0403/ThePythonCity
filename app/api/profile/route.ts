@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     if (sessionIds.length > 0) {
       const { data: sessions, error: sessionsError } = await supabase
         .from("game_sessions")
-        .select("session_ID, session_name, session_code, status, create_time")
+        .select("session_ID, session_code, status, create_time")
         .in("session_ID", sessionIds)
         .order("create_time", { ascending: false })
 
@@ -118,7 +118,6 @@ export async function GET(req: NextRequest) {
         return {
           session_ID: game.session_ID,
           session_code: game.session_code,
-          session_name: game.session_name,
           date: new Date(game.create_time).toLocaleDateString("en-US", {
             month: "short",
             day: "numeric",

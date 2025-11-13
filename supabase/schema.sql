@@ -10,9 +10,10 @@ create table if not exists public.players (
 -- Game sessions
 create table if not exists public.game_sessions (
   session_ID uuid primary key default gen_random_uuid(),
-  session_name text,
   session_code text unique,
   status text not null default 'waiting',
+  public_pool integer not null default 0,
+  host_ID uuid references public.players(player_ID) on delete set null,
   create_time timestamptz not null default now()
 );
 
