@@ -14,7 +14,14 @@ create table if not exists public.game_sessions (
   status text not null default 'waiting',
   public_pool integer not null default 0,
   host_ID uuid references public.players(player_ID) on delete set null,
-  create_time timestamptz not null default now()
+  create_time timestamptz not null default now(),
+  current_turn_index integer not null default 0,
+  current_phase text not null default 'idle',
+  phase_started_at timestamptz,
+  phase_duration integer not null default 0,
+  phase_state_id uuid not null default gen_random_uuid(),
+  last_roll integer,
+  phase_payload jsonb
 );
 
 -- User-game-session junction
@@ -32,8 +39,13 @@ create table if not exists public.properties (
   session_ID uuid references public.game_sessions(session_ID) on delete cascade,
   property_name text not null,
   cost integer not null,
-  rent integer not null
+  rent integer not null,
+  tile_number integer -- Stable position on board (0-43), used for QR codes
 );
+
+-- Index for faster lookups by session and tile number
+-- Using quoted identifier for case-sensitive column name
+create index if not exists idx_properties_tile_number on public.properties("session_ID", tile_number);
 
 -- Player properties (ownership)
 create table if not exists public.player_properties (
@@ -45,6 +57,7 @@ create table if not exists public.player_properties (
 );
 
 -- Questions (1:1 to property, but allow future 1:N)
+-- property_ID can be null for general questions
 create table if not exists public.questions (
   question_ID uuid primary key default gen_random_uuid(),
   property_ID uuid references public.properties(property_ID) on delete cascade,
@@ -56,6 +69,10 @@ create table if not exists public.questions (
   correct_answer text not null check (correct_answer in ('A','B','C','D')),
   difficulty text not null check (difficulty in ('easy','medium','hard'))
 );
+
+-- Make property_ID nullable to allow general questions
+ALTER TABLE public.questions 
+ALTER COLUMN property_ID DROP NOT NULL;
 
 -- Answers (attempts)
 create table if not exists public.answers (

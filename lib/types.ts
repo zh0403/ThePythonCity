@@ -8,9 +8,18 @@ export type Player = {
 
 export type GameSession = {
   session_ID: string
-  status: "waiting" | "in-progress" | "ended"
+  session_code: string
+  status: "waiting" | "active" | "ended"
   create_time: string
   host_ID: string | null
+  public_pool: number
+  current_turn_index: number
+  current_phase: "idle" | "dice" | "property" | "quiz" | "rent" | "upgrade"
+  phase_started_at: string | null
+  phase_duration: number
+  phase_state_id: string | null
+  last_roll: number | null
+  phase_payload: Record<string, any> | null
 }
 
 export type UserGameSession = {

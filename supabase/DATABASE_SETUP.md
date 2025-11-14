@@ -49,7 +49,7 @@ Stores game session information.
 | `session_ID` | `uuid` | PRIMARY KEY | `gen_random_uuid()` | Unique identifier for each game session |
 | `session_name` | `text` | NULL | - | Optional name for the session |
 | `session_code` | `text` | UNIQUE | - | 6-character code for joining sessions |
-| `status` | `text` | NOT NULL | `'waiting'` | Session status: `'waiting'`, `'in-progress'`, or `'ended'` |
+| `status` | `text` | NOT NULL | `'waiting'` | Session status: `'waiting'`, `'active'`, or `'ended'` |
 | `create_time` | `timestamptz` | NOT NULL | `now()` | Timestamp when session was created |
 
 **Relationships:**
@@ -57,7 +57,7 @@ Stores game session information.
 
 **Valid Status Values:**
 - `'waiting'` - Session created, waiting for players
-- `'in-progress'` - Game has started
+- `'active'` - Game has started
 - `'ended'` - Game has finished
 
 ---
@@ -71,7 +71,7 @@ Junction table linking players to game sessions. Tracks player state within a se
 | `player_ID` | `uuid` | PRIMARY KEY (composite), FOREIGN KEY | - | References `players.player_ID` |
 | `session_ID` | `uuid` | PRIMARY KEY (composite), FOREIGN KEY | - | References `game_sessions.session_ID` |
 | `balance` | `integer` | NOT NULL | `1500` | Player's current money balance |
-| `position` | `integer` | NOT NULL | `0` | Player's current position on the board (0-39) |
+| `position` | `integer` | NOT NULL | `0` | Player's current position on the board (0-43) |
 
 **Primary Key:**
 - Composite: (`player_ID`, `session_ID`)
@@ -318,90 +318,3 @@ CREATE POLICY "Allow all operations" ON public.player_properties FOR ALL USING (
 CREATE POLICY "Allow all operations" ON public.questions FOR ALL USING (true);
 CREATE POLICY "Allow all operations" ON public.answers FOR ALL USING (true);
 ```
-
-**Note:** For production, replace these permissive policies with proper authentication-based policies.
-
----
-
-## Step 5: Get Your Supabase Credentials
-
-1. Go to **Settings** → **API** in Supabase
-2. Copy the following values:
-   - **Project URL** → This is your `NEXT_PUBLIC_SUPABASE_URL`
-   - **anon public** key → This is your `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - **service_role** key → This is your `SUPABASE_SERVICE_ROLE_KEY` (keep this secret!)
-
-3. Create a `.env.local` file in your project root:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
-SUPABASE_SERVICE_ROLE_KEY=your-service-role-key-here
-JWT_SECRET=your-random-secret-key-here-change-me
-```
-
----
-
-## Step 6: Test Database Connection
-
-You can test the connection by:
-
-1. Running the dev server: `pnpm dev`
-2. Attempting to register a new user
-3. Check Supabase Table Editor to see if the user appears in the `players` table
-
----
-
-## Entity Relationship Summary
-
-```
-players (1) ──< (N) user_game_sessions (N) >── (1) game_sessions
-  │                                                      │
-  │                                                      │
-  └──< (N) player_properties (N) >── properties (N) >──┘
-                                 │
-                                 │
-                          questions (1)
-                                 │
-                                 │
-                          answers (N)
-```
-
----
-
-## Common Issues and Solutions
-
-### Issue: "relation does not exist"
-**Solution:** Make sure you executed the schema in the correct database (usually `public` schema).
-
-### Issue: "permission denied"
-**Solution:** Check that RLS policies are set correctly, or temporarily disable RLS for development.
-
-### Issue: "duplicate key value violates unique constraint"
-**Solution:** The username or email already exists. Use a different value.
-
-### Issue: "foreign key constraint fails"
-**Solution:** Ensure referenced records exist before creating foreign key relationships.
-
----
-
-## Next Steps
-
-1. Seed sample data (properties, questions) for testing
-2. Set up proper RLS policies for production
-3. Create database functions/triggers if needed
-4. Set up database backups
-
----
-
-## Database Maintenance
-
-- **Backups:** Supabase automatically backs up your database daily
-- **Monitoring:** Check Supabase dashboard for query performance
-- **Indexes:** Additional indexes can be added based on query patterns
-
----
-
-**Last Updated:** 2025-01-XX
-**Version:** 1.0
-

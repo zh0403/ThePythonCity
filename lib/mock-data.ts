@@ -102,7 +102,7 @@ export const mockGameSessions = [
       { id: "user-1", username: "PythonMaster", money: 5000, position: 0, properties: [] },
       { id: "user-2", username: "CodeNinja", money: 5000, position: 3, properties: [] },
     ],
-    status: "in-progress",
+    status: "active",
     currentTurn: "user-1",
     createdAt: new Date(),
   },

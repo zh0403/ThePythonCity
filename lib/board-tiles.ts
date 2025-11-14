@@ -12,7 +12,7 @@ export type ColorGroup =
   | null
 
 export interface BoardTile {
-  tileNumber: number // 0-39
+  tileNumber: number // 0-43 (44 tiles total, wraps from 43 back to 0)
   type: TileType
   name: string
   concept?: string
@@ -21,16 +21,15 @@ export interface BoardTile {
   rent?: number
 }
 
-export const BOARD_TILES: BoardTile[] = [
-  // Side 1: Tiles 0-9 (Bottom, left to right)
+type TileDefinition = Omit<BoardTile, "tileNumber">
+
+const LEFT_COLUMN_TILES: TileDefinition[] = [
   {
-    tileNumber: 0,
     type: "corner",
     name: "Run Code (Start)",
     concept: "Starting point",
   },
   {
-    tileNumber: 1,
     type: "property",
     name: "If Street",
     concept: "if condition basics",
@@ -39,7 +38,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 2,
   },
   {
-    tileNumber: 2,
     type: "property",
     name: "Else Avenue",
     concept: "else branch",
@@ -48,13 +46,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 4,
   },
   {
-    tileNumber: 3,
-    type: "chance",
-    name: "Debug Card",
-    concept: "Random event",
-  },
-  {
-    tileNumber: 4,
     type: "property",
     name: "Elif Road",
     concept: "Multiple conditions",
@@ -63,13 +54,11 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 6,
   },
   {
-    tileNumber: 5,
     type: "tax",
     name: "Syntax Tax",
     concept: "Pay fine for missing colon",
   },
   {
-    tileNumber: 6,
     type: "property",
     name: "Boolean Boulevard",
     concept: "Boolean logic",
@@ -78,15 +67,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 6,
   },
   {
-    tileNumber: 7,
-    type: "utility",
-    name: "CPU Resource",
-    concept: "Utility property",
-    cost: 150,
-    rent: 25, // Base rent (can be multiplied by dice roll in game logic)
-  },
-  {
-    tileNumber: 8,
     type: "property",
     name: "Comparison Court",
     concept: "Comparison operators",
@@ -95,21 +75,22 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 8,
   },
   {
-    tileNumber: 9,
+    type: "property",
+    name: "Logic Lane",
+    concept: "Logical operators",
+    colorGroup: "light-blue",
+    cost: 130,
+    rent: 10,
+  },
+  {
     type: "corner",
     name: "Syntax Error (Jail)",
     concept: "Just visiting / In jail",
   },
+]
 
-  // Side 2: Tiles 10-19 (Left, bottom to top)
+const TOP_ROW_TILES: TileDefinition[] = [
   {
-    tileNumber: 10,
-    type: "corner",
-    name: "Code Review Break (Free Parking)",
-    concept: "Rest space",
-  },
-  {
-    tileNumber: 11,
     type: "property",
     name: "For Loop Lane",
     concept: "for loops",
@@ -118,7 +99,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 10,
   },
   {
-    tileNumber: 12,
     type: "property",
     name: "Range Road",
     concept: "range() and iteration",
@@ -127,7 +107,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 10,
   },
   {
-    tileNumber: 13,
     type: "property",
     name: "Iterate Avenue",
     concept: "Loop examples",
@@ -136,15 +115,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 12,
   },
   {
-    tileNumber: 14,
-    type: "railroad",
-    name: "Code Path A",
-    concept: "Loop path property",
-    cost: 200,
-    rent: 25,
-  },
-  {
-    tileNumber: 15,
     type: "property",
     name: "While Way",
     concept: "while loops",
@@ -153,7 +123,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 14,
   },
   {
-    tileNumber: 16,
     type: "property",
     name: "Condition Circle",
     concept: "Loop condition logic",
@@ -162,13 +131,19 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 14,
   },
   {
-    tileNumber: 17,
+    type: "property",
+    name: "Loop Control Court",
+    concept: "Loop control flow",
+    colorGroup: "orange",
+    cost: 200,
+    rent: 16,
+  },
+  {
     type: "chance",
     name: "Debug Card",
     concept: "Random event",
   },
   {
-    tileNumber: 18,
     type: "property",
     name: "Break Boulevard",
     concept: "Loop break control",
@@ -177,7 +152,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 16,
   },
   {
-    tileNumber: 19,
     type: "property",
     name: "Continue Crescent",
     concept: "Skip iteration control",
@@ -185,16 +159,7 @@ export const BOARD_TILES: BoardTile[] = [
     cost: 220,
     rent: 18,
   },
-
-  // Side 3: Tiles 20-29 (Top, right to left)
   {
-    tileNumber: 20,
-    type: "corner",
-    name: "Syntax Error (Jail)",
-    concept: "Corner tile",
-  },
-  {
-    tileNumber: 21,
     type: "property",
     name: "Pass Park",
     concept: "Placeholder statements",
@@ -203,7 +168,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 18,
   },
   {
-    tileNumber: 22,
     type: "property",
     name: "Nested Loop Tower",
     concept: "Nested loop logic",
@@ -212,16 +176,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 20,
   },
   {
-    tileNumber: 23,
-    type: "property",
-    name: "Condition Nest",
-    concept: "Multi-level conditions",
-    colorGroup: "yellow",
-    cost: 240,
-    rent: 20,
-  },
-  {
-    tileNumber: 24,
     type: "railroad",
     name: "Code Path B",
     concept: "2nd loop path",
@@ -229,7 +183,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 25,
   },
   {
-    tileNumber: 25,
     type: "property",
     name: "Try Lane",
     concept: "try-except concept",
@@ -238,7 +191,14 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 22,
   },
   {
-    tileNumber: 26,
+    type: "corner",
+    name: "Code Review Break (Free Parking)",
+    concept: "Rest space",
+  },
+]
+
+const RIGHT_COLUMN_TILES: TileDefinition[] = [
+  {
     type: "property",
     name: "Except Street",
     concept: "Exception handling",
@@ -247,7 +207,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 22,
   },
   {
-    tileNumber: 27,
     type: "property",
     name: "Finally Court",
     concept: "final block handling",
@@ -256,27 +215,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 24,
   },
   {
-    tileNumber: 28,
-    type: "chance",
-    name: "Compile Card",
-    concept: "Random event",
-  },
-  {
-    tileNumber: 29,
-    type: "corner",
-    name: "Infinite Loop (Go To Jail)",
-    concept: "Forced reset corner",
-  },
-
-  // Side 4: Tiles 30-39 (Right, top to bottom)
-  {
-    tileNumber: 30,
-    type: "corner",
-    name: "Infinite Loop (Go To Jail)",
-    concept: "Corner tile",
-  },
-  {
-    tileNumber: 31,
     type: "property",
     name: "Function Freeway",
     concept: "Functions in flow control",
@@ -285,7 +223,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 26,
   },
   {
-    tileNumber: 32,
     type: "property",
     name: "Recursion Road",
     concept: "Recursive logic",
@@ -294,38 +231,13 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 26,
   },
   {
-    tileNumber: 33,
     type: "utility",
     name: "Memory Resource",
     concept: "Second utility property",
     cost: 150,
-    rent: 25, // Base rent (can be multiplied by dice roll in game logic)
-  },
-  {
-    tileNumber: 34,
-    type: "railroad",
-    name: "Code Path C",
-    concept: "3rd path property",
-    cost: 200,
     rent: 25,
   },
   {
-    tileNumber: 35,
-    type: "property",
-    name: "Try-Except Expressway",
-    concept: "Combined flow handling",
-    colorGroup: "dark-blue",
-    cost: 320,
-    rent: 28,
-  },
-  {
-    tileNumber: 36,
-    type: "chance",
-    name: "Debug Card",
-    concept: "Random event",
-  },
-  {
-    tileNumber: 37,
     type: "property",
     name: "Control Flow Plaza",
     concept: "End-game mastery concept",
@@ -334,7 +246,6 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 35,
   },
   {
-    tileNumber: 38,
     type: "property",
     name: "Python Central",
     concept: "Final (highest) property",
@@ -343,12 +254,131 @@ export const BOARD_TILES: BoardTile[] = [
     rent: 50,
   },
   {
-    tileNumber: 39,
     type: "corner",
-    name: "Run Complete",
-    concept: "Final stop (back to start)",
+    name: "Infinite Loop (Go To Jail)",
+    concept: "Forced reset corner",
   },
 ]
+
+const BOTTOM_ROW_TILES: TileDefinition[] = [
+  // Bottom row ordered LEFT TO RIGHT (clockwise from corner 0)
+  // After reversing in game-board.tsx, this will render RIGHT TO LEFT on the board
+  {
+    type: "property",
+    name: "Try-Except Expressway",
+    concept: "Combined flow handling",
+    colorGroup: "dark-blue",
+    cost: 320,
+    rent: 28,
+  },
+  {
+    type: "tax",
+    name: "Luxury Tax",
+    concept: "Pay fine for excessive complexity",
+  },
+  {
+    type: "property",
+    name: "Generator Grove",
+    concept: "Generator expressions",
+    colorGroup: "brown",
+    cost: 80,
+    rent: 6,
+  },
+  {
+    type: "chance",
+    name: "Debug Card",
+    concept: "Random event",
+  },
+  {
+    type: "property",
+    name: "Lambda Lane",
+    concept: "Lambda functions",
+    colorGroup: "brown",
+    cost: 70,
+    rent: 5,
+  },
+  {
+    type: "property",
+    name: "Decorator Drive",
+    concept: "Function decorators",
+    colorGroup: "pink",
+    cost: 150,
+    rent: 12,
+  },
+  {
+    type: "property",
+    name: "Context Manager",
+    concept: "with statements",
+    colorGroup: "pink",
+    cost: 170,
+    rent: 14,
+  },
+  {
+    type: "railroad",
+    name: "Code Path D",
+    concept: "4th path property",
+    cost: 200,
+    rent: 25,
+  },
+  {
+    type: "property",
+    name: "Async Avenue",
+    concept: "Async/await patterns",
+    colorGroup: "orange",
+    cost: 190,
+    rent: 15,
+  },
+  {
+    type: "property",
+    name: "Yield Yard",
+    concept: "Generator yield",
+    colorGroup: "orange",
+    cost: 210,
+    rent: 17,
+  },
+  {
+    type: "property",
+    name: "Comprehension Court",
+    concept: "List comprehensions",
+    colorGroup: "red",
+    cost: 230,
+    rent: 19,
+  },
+  {
+    type: "property",
+    name: "Iterator Island",
+    concept: "Iterator protocol",
+    colorGroup: "red",
+    cost: 250,
+    rent: 21,
+  },
+  {
+    type: "tax",
+    name: "Complexity Tax",
+    concept: "Pay fine for over-engineering",
+  },
+]
+
+const BOARD_SIDES: TileDefinition[][] = [
+  LEFT_COLUMN_TILES,
+  TOP_ROW_TILES,
+  RIGHT_COLUMN_TILES,
+  BOTTOM_ROW_TILES,
+]
+
+export const BOARD_SIDE_LENGTHS = {
+  left: LEFT_COLUMN_TILES.length,
+  top: TOP_ROW_TILES.length,
+  right: RIGHT_COLUMN_TILES.length,
+  bottom: BOTTOM_ROW_TILES.length,
+}
+
+export const BOARD_TILES: BoardTile[] = BOARD_SIDES.flat().map((tile, index) => ({
+  tileNumber: index,
+  ...tile,
+}))
+
+export const TOTAL_TILES = BOARD_TILES.length
 
 export function getTileByNumber(tileNumber: number): BoardTile | undefined {
   return BOARD_TILES.find((tile) => tile.tileNumber === tileNumber)
@@ -356,14 +386,14 @@ export function getTileByNumber(tileNumber: number): BoardTile | undefined {
 
 export function getColorGroupColor(colorGroup: ColorGroup): string {
   const colors: Record<string, string> = {
-    brown: "#8B4513",
-    "light-blue": "#87CEEB",
-    pink: "#FFB6C1",
-    orange: "#FFA500",
-    red: "#FF4444",
-    yellow: "#FFD700",
-    green: "#32CD32",
-    "dark-blue": "#000080",
+    brown: "#92400e",
+    "light-blue": "#2563eb", // Blue
+    pink: "#ec4899",
+    orange: "#ea580c",
+    red: "#dc2626",
+    yellow: "#f59e0b",
+    green: "#16a34a",
+    "dark-blue": "#7c3aed", // Purple
   }
   return colors[colorGroup || ""] || "#CCCCCC"
 }

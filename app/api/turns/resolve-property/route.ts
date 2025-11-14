@@ -4,11 +4,17 @@ import { z } from "zod"
 
 import { getServerSupabase } from "@/lib/supabase"
 import { requireAuth } from "@/lib/api-helpers"
+import { TOTAL_TILES } from "@/lib/board-tiles"
 
-const bodySchema = z.object({
-  propertyId: z.string().uuid(),
-  sessionId: z.string().uuid(),
-})
+const bodySchema = z
+  .object({
+    propertyId: z.string().uuid().optional(),
+    tileNumber: z.number().int().min(0).max(TOTAL_TILES - 1).optional(),
+    sessionId: z.string().uuid(),
+  })
+  .refine((data) => data.propertyId || data.tileNumber !== undefined, {
+    message: "Either propertyId or tileNumber must be provided",
+  })
 
 export async function POST(req: NextRequest) {
   const auth = requireAuth(req)
@@ -16,20 +22,26 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { propertyId, sessionId } = bodySchema.parse(body)
+    const { propertyId, tileNumber, sessionId } = bodySchema.parse(body)
 
     const supabase = getServerSupabase()
 
-    const { data: property, error: propertyErr } = await supabase
+    // Look up property by tileNumber (preferred) or propertyId (legacy)
+    let propertyQuery = supabase
       .from("properties")
       .select("property_ID, property_name, cost, rent, session_ID")
-      .eq("property_ID", propertyId)
-      .single()
-    if (propertyErr || !property) throw propertyErr ?? new Error("Property not found")
+      .eq("session_ID", sessionId)
 
-    if (property.session_ID !== sessionId) {
-      return NextResponse.json({ message: "Property does not belong to this session" }, { status: 400 })
+    if (tileNumber !== undefined) {
+      propertyQuery = propertyQuery.eq("tile_number", tileNumber)
+    } else if (propertyId) {
+      propertyQuery = propertyQuery.eq("property_ID", propertyId)
+    } else {
+      throw new Error("Either propertyId or tileNumber must be provided")
     }
+
+    const { data: property, error: propertyErr } = await propertyQuery.single()
+    if (propertyErr || !property) throw propertyErr ?? new Error("Property not found")
 
     const { data: playerSession, error: playerSessionErr } = await supabase
       .from("user_game_sessions")

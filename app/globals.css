@@ -223,6 +223,30 @@ body.dark .pixel-border {
   box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   font-size: inherit;
+  min-height: 44px; /* Minimum touch target size for mobile */
+  touch-action: manipulation; /* Prevent double-tap zoom on buttons */
+}
+
+/* Larger touch targets on mobile devices */
+@media (max-width: 768px) {
+  .pixel-button {
+    padding: 0.75rem 1.25rem;
+    min-height: 48px;
+    font-size: 0.95rem;
+  }
+
+  /* Better input fields on mobile */
+  input[type="number"],
+  input[type="text"] {
+    font-size: 16px; /* Prevents zoom on iOS */
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+  }
+
+  /* Prevent text size adjustment on iOS */
+  input, textarea, select {
+    font-size: 16px;
+  }
 }
 
 body.dark .pixel-button {

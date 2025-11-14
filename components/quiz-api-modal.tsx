@@ -25,6 +25,7 @@ export function QuizApiModal({
 }) {
   const [loading, setLoading] = useState(true)
   const [question, setQuestion] = useState<Question | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<"A" | "B" | "C" | "D" | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [result, setResult] = useState<boolean | null>(null)
@@ -33,12 +34,25 @@ export function QuizApiModal({
     ;(async () => {
       try {
         setLoading(true)
+        setError(null)
+        console.log(`[QuizModal] Fetching question for propertyId: ${propertyId}`)
         const res = await fetch(`/api/questions/${propertyId}`)
         const data = await res.json()
-        if (!res.ok) throw new Error(data?.message || "Failed to fetch question")
+        console.log(`[QuizModal] Response:`, { ok: res.ok, status: res.status, data })
+        if (!res.ok) {
+          const errorMsg = data?.message || "Failed to fetch question"
+          console.error(`[QuizModal] Error:`, errorMsg)
+          throw new Error(errorMsg)
+        }
+        if (!data.question) {
+          throw new Error("Question data is missing from response")
+        }
         setQuestion(data.question)
-      } catch {
+        console.log(`[QuizModal] Question loaded:`, data.question.question_ID)
+      } catch (err: any) {
+        console.error(`[QuizModal] Failed to load question:`, err)
         setQuestion(null)
+        setError(err?.message || "Failed to load question")
       } finally {
         setLoading(false)
       }
@@ -99,7 +113,19 @@ export function QuizApiModal({
         {loading && <p className="text-xs">Loading question...</p>}
         {!loading && !question && (
           <>
-            <p className="text-xs mb-4" style={{ color: "var(--day-error)" }}>No question found for this property.</p>
+            <div className="pixel-border border p-4 mb-4" style={{ backgroundColor: "var(--day-input)" }}>
+              <p className="text-xs mb-2 font-bold" style={{ color: "var(--day-error)" }}>
+                ⚠️ No question found for this property
+              </p>
+              {error && (
+                <p className="text-xs" style={{ color: "var(--day-error)" }}>
+                  {error}
+                </p>
+              )}
+              <p className="text-xs mt-2 text-gray-600">
+                Make sure questions are seeded in the database. Check the browser console for details.
+              </p>
+            </div>
             <div className="flex gap-2">
               <button onClick={onClose} className="pixel-button flex-1">QUIT</button>
             </div>

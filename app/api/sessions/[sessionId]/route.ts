@@ -11,7 +11,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ses
     const supabase = getServerSupabase()
     const { data: session, error } = await supabase
       .from("game_sessions")
-      .select("session_ID, session_code, status, public_pool, create_time, host_ID")
+      .select(
+        "session_ID, session_code, status, public_pool, create_time, host_ID, current_turn_index, current_phase, phase_started_at, phase_duration, phase_state_id, last_roll, phase_payload"
+      )
       .eq("session_ID", sessionId)
       .single()
     if (error) throw error
@@ -58,7 +60,16 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ses
       properties: propertiesByPlayer.get(us.player_ID) || [],
     }))
 
-    return NextResponse.json({ session, players, hostId })
+    // Sort players consistently: host first, then by player_ID (stable ordering)
+    const sortedPlayers = players.sort((a, b) => {
+      // Host always first
+      if (a.isHost && !b.isHost) return -1
+      if (!a.isHost && b.isHost) return 1
+      // Then sort by player_ID for consistent ordering
+      return a.player_ID.localeCompare(b.player_ID)
+    })
+
+    return NextResponse.json({ session, players: sortedPlayers, hostId })
   } catch (err: any) {
     return NextResponse.json({ message: err?.message || "Failed to fetch session" }, { status: 400 })
   }

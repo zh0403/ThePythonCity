@@ -3,7 +3,8 @@
 import Link from "next/link"
 import { useEffect, useState, useRef, useCallback } from "react"
 import { getBrowserSupabase } from "@/lib/supabase"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { RoomQRCode } from "@/components/room-qr-code"
 
 const serializePlayers = (list: any[]) =>
   JSON.stringify(
@@ -25,7 +26,9 @@ export default function Lobby() {
   const [hostId, setHostId] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
   const searchParams = useSearchParams()
+  const router = useRouter()
   const hasInitialized = useRef(false)
   const playersSnapshotRef = useRef<string>("")
   const hostSnapshotRef = useRef<string | null>(null)
@@ -147,6 +150,7 @@ export default function Lobby() {
         const res = await fetch(`/api/sessions/${sessionId}`)
         const data = await res.json()
         if (res.ok && !aborted) {
+          setSession(data.session)
           applyPlayerUpdates(data.players || [], data.hostId || null)
         }
       } catch {}
@@ -160,6 +164,12 @@ export default function Lobby() {
       clearInterval(interval)
     }
   }, [sessionId, applyPlayerUpdates])
+
+  useEffect(() => {
+    if (session?.status === "active" && sessionId) {
+      router.replace(`/game?sessionId=${sessionId}`)
+    }
+  }, [session?.status, sessionId, router])
 
   const renderPropertyIndicators = (playerProps: any[]) => {
     const houses = playerProps.reduce((sum, p) => sum + (p.houses || 0), 0)
@@ -200,11 +210,42 @@ export default function Lobby() {
     )
   }
 
+  const handleStartGame = useCallback(async () => {
+    if (!sessionId || sessionId === "undefined" || starting) return
+    try {
+      setStarting(true)
+      setError("")
+
+      const token = typeof window !== "undefined" ? localStorage.getItem("token") : null
+      const res = await fetch(`/api/sessions/${sessionId}/start`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      })
+      let data: any = {}
+      try {
+        data = await res.json()
+      } catch {}
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to start game")
+      }
+
+      router.push(`/game?sessionId=${sessionId}`)
+    } catch (err: any) {
+      console.error("Failed to start game", err)
+      setError(err?.message || "Failed to start game")
+    } finally {
+      setStarting(false)
+    }
+  }, [sessionId, starting, router])
+ 
   const isHost = currentUserId === hostId
 
   return (
     <div className="pixel-grid max-w-6xl mx-auto" suppressHydrationWarning>
-      {/* Room ID Header */}
+      {/* Room ID Header - Full Width */}
       <div className="col-span-1 md:col-span-4 pixel-card" style={{ backgroundColor: "var(--day-input)" }}>
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
@@ -223,54 +264,65 @@ export default function Lobby() {
         </div>
       </div>
 
-      {/* Player Cards - Horizontal Grid (max 4) */}
-      <div className="col-span-1 md:col-span-4 pixel-card">
-        <h2 className="subtitle-pixel text-base mb-4">PLAYERS</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* QR Code and Players Side by Side on Desktop */}
+      <div className="col-span-1 md:col-span-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* QR Code for Joining (Host Only) */}
+        {isHost && session?.session_code && sessionId && (
+          <div className="pixel-card">
+            <h2 className="subtitle-pixel text-base mb-3">SCAN TO JOIN</h2>
+            <RoomQRCode sessionId={sessionId} roomCode={session.session_code} />
+          </div>
+        )}
+
+        {/* Player Cards - Horizontal Grid (max 4) */}
+        <div className={`pixel-card ${isHost ? "" : "md:col-span-2"}`}>
+          <h2 className="subtitle-pixel text-base mb-4">PLAYERS</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {loading ? (
-            <div className="col-span-full">
-              <p className="text-xs">Loading players...</p>
-            </div>
+              <div className="col-span-full">
+                <p className="text-xs">Loading players...</p>
+              </div>
           ) : players.length === 0 ? (
-            <div className="col-span-full">
-              <p className="text-xs text-gray-500">No players yet. Send the code to invite friends!</p>
-            </div>
+              <div className="col-span-full">
+                <p className="text-xs text-gray-500">No players yet. Send the code to invite friends!</p>
+              </div>
           ) : (
-            players.slice(0, 4).map((player, idx) => {
-              const isHostPlayer = player.player_ID === hostId
+              players.slice(0, 4).map((player, idx) => {
+                const isHostPlayer = player.player_ID === hostId
               return (
-                <div key={player.player_ID} className="pixel-border border p-4" style={{ minHeight: "200px" }}>
-                  <div className="mb-3">
-                    <p className="font-bold text-sm uppercase tracking-wide mb-1">
-                      Player {idx + 1}
-                      {isHostPlayer && (
-                        <span className="ml-2 px-2 py-0.5 text-xs pixel-border border" style={{ color: "var(--day-primary)" }}>
-                          HOST
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-gray-600">{player.username || `Player ${idx + 1}`}</p>
-                  </div>
-                  <div className="mb-3">
-                    <p className="text-xs text-gray-600 mb-1">Balance:</p>
-                    <p className="font-bold" style={{ color: "var(--day-accent-2)" }}>
-                      ${player.balance?.toLocaleString?.() ?? player.balance}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-600 mb-2">Property:</p>
-                    <div className="min-h-16">
-                      {renderPropertyIndicators(player.properties || [])}
+                  <div key={player.player_ID} className="pixel-border border p-4" style={{ minHeight: "200px" }}>
+                    <div className="mb-3">
+                      <p className="font-bold text-sm uppercase tracking-wide mb-1">
+                        Player {idx + 1}
+                        {isHostPlayer && (
+                          <span className="ml-2 px-2 py-0.5 text-xs pixel-border border" style={{ color: "var(--day-primary)" }}>
+                            HOST
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-xs text-gray-600">{player.username || `Player ${idx + 1}`}</p>
                     </div>
-                  </div>
+                    <div className="mb-3">
+                      <p className="text-xs text-gray-600 mb-1">Balance:</p>
+                      <p className="font-bold" style={{ color: "var(--day-accent-2)" }}>
+                        ${player.balance?.toLocaleString?.() ?? player.balance}
+                  </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-600 mb-2">Property:</p>
+                      <div className="min-h-16">
+                        {renderPropertyIndicators(player.properties || [])}
+                      </div>
+                    </div>
                 </div>
               )
             })
           )}
+          </div>
         </div>
       </div>
 
-      {/* Status Message */}
+      {/* Status Message - Full Width */}
       <div className="col-span-1 md:col-span-4 pixel-card">
         <div className="pixel-border border p-3 text-sm" style={{ backgroundColor: "var(--day-input)" }}>
           {error && (
@@ -295,9 +347,13 @@ export default function Lobby() {
           QUIT
         </Link>
         {isHost && (
-          <Link href={`/game?sessionId=${sessionId ?? ""}`} className="pixel-button flex-1 text-center font-bold">
-            START GAME
-          </Link>
+          <button
+            onClick={handleStartGame}
+            disabled={starting}
+            className="pixel-button flex-1 text-center font-bold disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {starting ? "STARTING..." : "START GAME"}
+          </button>
         )}
       </div>
     </div>

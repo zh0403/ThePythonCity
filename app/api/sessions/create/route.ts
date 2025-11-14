@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
       property_name: tile.name,
       cost: tile.cost ?? 0,
       rent: tile.rent ?? 0,
+      tile_number: tile.tileNumber, // Store stable tile position for QR codes
     }))
 
     if (propertiesToInsert.length > 0) {
