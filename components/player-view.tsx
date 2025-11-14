@@ -55,6 +55,8 @@ interface PlayerViewProps {
   activeResolution?: PropertyResolution | null
   onPurchase?: () => void
   onSkipPurchase?: () => void
+  quizPassed?: boolean
+  isPurchasing?: boolean
 }
 
 export function PlayerView({
@@ -77,6 +79,8 @@ export function PlayerView({
   activeResolution,
   onPurchase,
   onSkipPurchase,
+  quizPassed = false,
+  isPurchasing = false,
 }: PlayerViewProps) {
   const [showScanner, setShowScanner] = useState(false)
 
@@ -311,6 +315,8 @@ export function PlayerView({
       {isMyTurn && 
        turnPhase === "property" && 
        activeResolution?.status === "unowned" && 
+       quizPassed &&
+       !isPurchasing &&
        onPurchase && 
        onSkipPurchase && (
         <div className="pixel-card mb-4">
@@ -322,10 +328,15 @@ export function PlayerView({
             <div className="flex flex-col gap-2">
               <button
                 onClick={onPurchase}
+                disabled={isPurchasing}
                 className="pixel-button w-full font-bold"
-                style={{ backgroundColor: "white", color: "var(--day-success)" }}
+                style={{ 
+                  backgroundColor: isPurchasing ? "#ccc" : "white", 
+                  color: isPurchasing ? "#666" : "var(--day-success)",
+                  cursor: isPurchasing ? "not-allowed" : "pointer"
+                }}
               >
-                PURCHASE (${activeResolution.property.cost?.toLocaleString() ?? 0})
+                {isPurchasing ? "PURCHASING..." : `PURCHASE ($${activeResolution.property.cost?.toLocaleString() ?? 0})`}
               </button>
               <button
                 onClick={onSkipPurchase}

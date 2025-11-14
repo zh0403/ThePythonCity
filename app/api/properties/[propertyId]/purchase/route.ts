@@ -19,6 +19,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
     const { session_ID, price } = schema.parse(body)
     const supabase = getServerSupabase()
 
+    // Check if property is already owned
+    const { data: existingOwnership } = await supabase
+      .from("player_properties")
+      .select("player_ID")
+      .eq("property_ID", propertyId)
+      .maybeSingle()
+    
+    if (existingOwnership) {
+      return NextResponse.json({ message: "Property is already owned" }, { status: 400 })
+    }
+
     // Check balance
     const { data: ugs, error: uErr } = await supabase
       .from("user_game_sessions")

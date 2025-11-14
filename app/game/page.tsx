@@ -89,6 +89,8 @@ export default function GamePage() {
   const { state: timerState, start: startTimer, reset: resetTimer } = useActionTimer()
   const [activeResolution, setActiveResolution] = useState<PropertyResolution | null>(null)
   const [isResolvingTile, setIsResolvingTile] = useState(false)
+  const [isPurchasing, setIsPurchasing] = useState(false)
+  const [quizPassed, setQuizPassed] = useState(false)
   const [publicPool, setPublicPool] = useState<number>(0)
   const [gameEnded, setGameEnded] = useState(false)
   const playerCount = players.length
@@ -236,6 +238,8 @@ export default function GamePage() {
       setActiveResolution(null)
       setScannedPropertyId(null)
       setShowScanner(false)
+      setQuizPassed(false)
+      setIsPurchasing(false)
 
       await updateSharedTurnState({
         turnIndex: nextIndex,
@@ -577,6 +581,9 @@ export default function GamePage() {
              // Correct answer: allow purchase (keep resolution active, show purchase option)
              logEvent(`✅ ${playerName} answered correctly! You can now purchase ${activeResolution.property.name} for $${activeResolution.property.cost ?? 0}.`)
              
+             // Set flag to show purchase UI
+             setQuizPassed(true)
+             
              // Update phase to allow purchase (keep in property resolution phase)
              await updateSharedTurnState({
                turnIndex,
@@ -651,7 +658,9 @@ export default function GamePage() {
   const handlePurchaseProperty = useCallback(
     async () => {
       if (!currentPlayer || !sessionId || !activeResolution || activeResolution.status !== "unowned") return
+      if (isPurchasing) return // Prevent multiple purchases
       
+      setIsPurchasing(true)
       const property = activeResolution.property
       const cost = property.cost ?? 0
       const playerName = currentPlayer.username ?? `Player ${turnIndex + 1}`
@@ -684,13 +693,16 @@ export default function GamePage() {
         }
         
         setActiveResolution(null)
+        setQuizPassed(false)
+        setIsPurchasing(false)
         await goToNextPlayer({ reason: `${playerName} purchased ${property.name}.` })
       } catch (err: any) {
         logEvent(`❌ Purchase failed: ${err?.message || "Unknown error"}`)
         alert(err?.message || "Failed to purchase property. Check your balance.")
+        setIsPurchasing(false)
       }
     },
-    [activeResolution, applySessionData, currentPlayer, goToNextPlayer, logEvent, sessionId, turnIndex]
+    [activeResolution, applySessionData, currentPlayer, goToNextPlayer, isPurchasing, logEvent, sessionId, turnIndex]
   )
 
   const handleSkipPurchase = useCallback(
@@ -699,6 +711,8 @@ export default function GamePage() {
       const playerName = currentPlayer.username ?? `Player ${turnIndex + 1}`
       logEvent(`${playerName} chose not to purchase ${activeResolution.property.name}.`)
       setActiveResolution(null)
+      setQuizPassed(false)
+      setIsPurchasing(false)
       await goToNextPlayer({ reason: `${playerName} skipped purchase.` })
     },
     [activeResolution, currentPlayer, goToNextPlayer, logEvent, turnIndex]
@@ -864,6 +878,7 @@ export default function GamePage() {
 
       setShowScanner(false)
       setIsResolvingTile(true)
+      setQuizPassed(false) // Reset quiz flag when scanning new tile
       resetTimer()
 
       if (tileDefinition?.type === "chance" && tileNumber !== null) {
@@ -1161,6 +1176,8 @@ export default function GamePage() {
         activeResolution={activeResolution}
         onPurchase={handlePurchaseProperty}
         onSkipPurchase={handleSkipPurchase}
+        quizPassed={quizPassed}
+        isPurchasing={isPurchasing}
       />
     )
   }
@@ -1318,7 +1335,7 @@ export default function GamePage() {
                   </p>
                 </div>
               )}
-              {turnPhase === "property" && activeResolution?.status === "unowned" && (
+              {turnPhase === "property" && activeResolution?.status === "unowned" && quizPassed && !isPurchasing && (
                 <div className="mb-3 p-3 pixel-border border" style={{ backgroundColor: "var(--day-success)", color: "white" }}>
                   <p className="text-sm font-bold mb-2">✅ Quiz Passed!</p>
                   <p className="text-xs mb-3 opacity-90">
