@@ -514,6 +514,10 @@ export default function GamePage() {
           playerName,
         },
       })
+      
+      // Note: Turn will advance automatically after:
+      // 1. Player scans QR and resolves tile (chance/tax auto-advance, property/utility/railroad require quiz/purchase)
+      // 2. Property phase timeout (handled by handlePhaseTimeout)
     },
     [currentPlayer, logEvent, resetTimer, sessionId, turnIndex, updateSharedTurnState]
   )
@@ -618,6 +622,17 @@ export default function GamePage() {
              logEvent(rentMessage)
              if (data.publicPool !== undefined) {
                setPublicPool(data.publicPool)
+             }
+             
+             // Refresh session data to show updated balances
+             try {
+               const sessionRes = await fetch(`/api/sessions/${sessionId}`)
+               const sessionData = await sessionRes.json()
+               if (sessionRes.ok) {
+                 applySessionData({ session: sessionData.session, players: sessionData.players || [] })
+               }
+             } catch (refreshErr) {
+               console.warn("Failed to refresh session after rent payment", refreshErr)
              }
            }
            
@@ -899,13 +914,63 @@ export default function GamePage() {
         return
       }
 
+      // Handle tax tiles - auto-deduct money
+      if (tileDefinition?.type === "tax" && tileNumber !== null) {
+        logEvent(`${actingPlayerName} landed on a Tax tile (${tileDefinition.name}). Processing tax...`)
+        try {
+          const taxRes = await fetch("/api/tiles/tax/process", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId, tileNumber }),
+          })
+          const taxData = await taxRes.json()
+          if (!taxRes.ok) {
+            throw new Error(taxData?.message || "Failed to process tax")
+          }
+          
+          if (taxData.isBankrupt) {
+            logEvent(`🚨 ${actingPlayerName} is BANKRUPT after paying tax!`)
+            setGameEnded(true)
+          } else {
+            logEvent(`Tax processed: ${taxData.message} New balance: $${taxData.newBalance}`)
+          }
+          
+          if (taxData.publicPool !== undefined) {
+            setPublicPool(taxData.publicPool)
+          }
+          
+          // Refresh session data
+          if (taxData.session && taxData.players) {
+            await applySessionData({ session: taxData.session, players: taxData.players })
+          } else {
+            const latest = await fetch(`/api/sessions/${sessionId}`)
+            const latestData = await latest.json().catch(() => ({}))
+            if (latest.ok) {
+              applySessionData({ session: latestData.session, players: latestData.players || [] })
+            }
+          }
+          
+          await goToNextPlayer({ reason: `${actingPlayerName} paid tax on ${tileDefinition.name}.` })
+        } catch (err: any) {
+          logEvent(`Error processing tax: ${err?.message || "Unknown error"}`)
+          alert(`Error processing tax: ${err?.message || "Unknown error"}`)
+          await goToNextPlayer({ reason: `${actingPlayerName} encountered an error on a Tax tile.` })
+        } finally {
+          setIsResolvingTile(false)
+        }
+        return
+      }
+
+      // Handle non-interactive tiles (corners)
       if (
         tileDefinition &&
         tileDefinition.type !== "property" &&
         tileDefinition.type !== "railroad" &&
-        tileDefinition.type !== "utility"
+        tileDefinition.type !== "utility" &&
+        tileDefinition.type !== "tax" &&
+        tileDefinition.type !== "chance"
       ) {
-        logEvent(`Tile "${tileDefinition.name}" is not interactive yet. Turn will advance automatically.`)
+        logEvent(`Tile "${tileDefinition.name}" is not interactive. Turn will advance automatically.`)
         await goToNextPlayer({ reason: `${actingPlayerName} landed on a passive tile.` })
         setIsResolvingTile(false)
         return
@@ -1369,8 +1434,8 @@ export default function GamePage() {
         />
       )}
 
-      {/* Quiz Modal - Only show on player devices, not central view */}
-      {scannedPropertyId && showCentralView !== true && (
+      {/* Quiz Modal - Only show on current player's device, not central view */}
+      {scannedPropertyId && showCentralView !== true && isMyTurn && (
         <QuizApiModal
           propertyId={scannedPropertyId}
           onClose={() => setScannedPropertyId(null)}

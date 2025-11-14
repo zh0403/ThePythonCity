@@ -358,8 +358,8 @@ export function PlayerView({
         />
       )}
 
-      {/* Quiz Modal (only shows on player device) */}
-      {scannedPropertyId && (
+      {/* Quiz Modal (only shows on current player's device) */}
+      {scannedPropertyId && isMyTurn && (
         <QuizApiModal
           propertyId={scannedPropertyId}
           onClose={() => {}}

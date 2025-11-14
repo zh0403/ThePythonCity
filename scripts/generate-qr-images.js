@@ -132,7 +132,7 @@ function generateHTMLSummary(results) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Property QR Codes - Session ${sessionId}</title>
+  <title>Property QR Codes - All Tiles</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
