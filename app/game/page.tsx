@@ -12,8 +12,8 @@ import { useActionTimer, TimerPhase } from "@/lib/use-action-timer"
 import { GameBoard } from "@/components/game-board"
 import { TOKEN_COLORS } from "@/components/player-token"
 import { PlayerView } from "@/components/player-view"
-import { getCurrentPlayerId, shouldShowCentralView } from "@/lib/device-role"
-import { BOARD_TILES } from "@/lib/board-tiles"
+import { getCurrentPlayerId, shouldShowCentralView, shouldShowDisplayView } from "@/lib/device-role"
+import { BOARD_TILES, TOTAL_TILES } from "@/lib/board-tiles"
 
 type PropertyResolution =
   | {
@@ -41,7 +41,6 @@ const PHASE_LABELS: Record<TimerPhase, string> = {
   upgrade: "Upgrade Property",
 }
 
-const TOTAL_TILES = BOARD_TILES.length
 
 const serializePlayers = (players: any[]) =>
   JSON.stringify(
@@ -106,7 +105,10 @@ export default function GamePage() {
   const shouldShowPlayerViewRef = useRef(false)
 
   const logEvent = useCallback((entry: string) => {
-    console.log(`[Game] ${entry}`)
+    // Log game events for debugging (can be removed in production)
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[Game] ${entry}`)
+    }
   }, [])
 
   const applySessionData = useCallback(
@@ -215,7 +217,9 @@ export default function GamePage() {
 
         return data.session ?? null
       } catch (err: any) {
-        console.error("Failed to update shared turn state", err)
+        if (process.env.NODE_ENV === "development") {
+          console.error("Failed to update shared turn state", err)
+        }
         setError(err?.message || "Failed to update shared turn state")
         return null
       }
@@ -300,10 +304,14 @@ export default function GamePage() {
                 logEvent(`🚨 ${playerName} is BANKRUPT! Game ending...`)
               }
             } else {
-              console.error("Failed to process timeout penalty", data)
+              if (process.env.NODE_ENV === "development") {
+                console.error("Failed to process timeout penalty", data)
+              }
             }
           } catch (err) {
-            console.error("Quiz timeout penalty failed", err)
+            if (process.env.NODE_ENV === "development") {
+              console.error("Quiz timeout penalty failed", err)
+            }
           }
         }
 
@@ -446,6 +454,16 @@ export default function GamePage() {
     const playerId = getCurrentPlayerId()
     setCurrentPlayerId(playerId)
     
+    // Display mode: Show display view if ?view=display (doesn't require login)
+    if (shouldShowDisplayView(viewParam)) {
+      setShowCentralView(true)
+      if (!viewParam) {
+        viewDeterminedRef.current = true
+      }
+      return
+    }
+    
+    // Player mode: Requires login
     if (session && playerId) {
       const hostId = session.host_ID ?? null
       const shouldShowCentral = shouldShowCentralView(playerId, hostId, viewParam)
@@ -469,7 +487,7 @@ export default function GamePage() {
         // Already showing central view, which is fine for offline
       }
     }
-  }, [session?.session_ID, session?.host_ID, viewParam]) // Only depend on IDs, not entire session object
+  }, [session?.session_ID, session?.host_ID, viewParam, players.length]) // Only depend on IDs, not entire session object
 
   const handleDiceRoll = useCallback(
     async (roll: number) => {
@@ -639,7 +657,9 @@ export default function GamePage() {
                  applySessionData({ session: sessionData.session, players: sessionData.players || [] })
                }
              } catch (refreshErr) {
-               console.warn("Failed to refresh session after rent payment", refreshErr)
+               if (process.env.NODE_ENV === "development") {
+                 console.warn("Failed to refresh session after rent payment", refreshErr)
+               }
              }
            }
            
@@ -753,6 +773,9 @@ export default function GamePage() {
       }
     })()
   }, [sessionId, applySessionData])
+  
+  // Display mode: Allow viewing without login
+  // Player mode: Requires login (handled in view determination)
 
   // Realtime: players/ownership
   useEffect(() => {
@@ -787,7 +810,9 @@ export default function GamePage() {
           }
         }
       } catch (err) {
-        console.error("Realtime update failed:", err)
+        if (process.env.NODE_ENV === "development") {
+          console.error("Realtime update failed:", err)
+        }
       }
     }
 
@@ -911,7 +936,9 @@ export default function GamePage() {
               applySessionData({ session: latestData.session, players: latestData.players || [] })
             }
           } catch (refreshErr) {
-            console.warn("Failed to refresh session after chance card", refreshErr)
+            if (process.env.NODE_ENV === "development") {
+              console.warn("Failed to refresh session after chance card", refreshErr)
+            }
           }
 
           await goToNextPlayer({
@@ -1083,7 +1110,7 @@ export default function GamePage() {
         dots.push(
           <div 
             key={`hotel-${i}`} 
-            style={{ 
+              style={{
               width: "8px", 
               height: "8px", 
               borderRadius: "50%", 
@@ -1125,14 +1152,14 @@ export default function GamePage() {
           title={`Property ${idx + 1}${hotels > 0 ? ` - ${hotels} hotel(s)` : houses > 0 ? ` - ${houses} house(s)` : " - No upgrades"}`}
         >
           {dots.length > 0 ? dots : <div style={{ width: "4px", height: "4px", backgroundColor: "#3b82f6", opacity: 0.3, borderRadius: "50%" }} />}
-        </div>
+            </div>
       )
     })
     
     return (
       <div className="flex flex-wrap gap-2">
         {indicators}
-      </div>
+        </div>
     )
   }
 
@@ -1155,7 +1182,7 @@ export default function GamePage() {
   // Show player view if not central view and we've determined it should be player view
   // Allow rendering even if myPlayer is temporarily null (during updates)
   if (showCentralView === false || (shouldShowPlayerViewRef.current && currentPlayerId)) {
-    return (
+              return (
       <PlayerView
         player={myPlayer}
         playerIndex={myPlayerIndex >= 0 ? myPlayerIndex : 0}
@@ -1182,7 +1209,9 @@ export default function GamePage() {
     )
   }
 
-  // Central view (host) or offline mode
+  // Display view (virtual board + alternate actions) or Central view (host) or offline mode
+  const isDisplayMode = shouldShowDisplayView(viewParam)
+  
   return (
     <div className="pixel-grid max-w-6xl mx-auto" suppressHydrationWarning>
       {timerState.isRunning && (
@@ -1195,7 +1224,14 @@ export default function GamePage() {
       <div className="col-span-1 md:col-span-4 pixel-card" style={{ backgroundColor: "var(--day-input)" }}>
         <div className="flex items-center justify-between">
           <div>
-            <p className="subtitle-pixel text-sm mb-1">Room ID</p>
+            <div className="flex items-center gap-2 mb-1">
+              <p className="subtitle-pixel text-sm">Room ID</p>
+              {isDisplayMode && (
+                <span className="px-2 py-1 text-xs font-bold pixel-border border" style={{ backgroundColor: "var(--day-primary)", color: "white" }}>
+                  DISPLAY MODE
+                </span>
+              )}
+            </div>
             <p className="title-pixel text-2xl tracking-wide">{session?.session_code ?? "–"}</p>
           </div>
           <div className="text-right">
@@ -1203,15 +1239,47 @@ export default function GamePage() {
             <p className="title-pixel text-2xl tracking-wide" style={{ color: "var(--day-accent-2)" }}>
               ${publicPool.toLocaleString()}
             </p>
-            </div>
+          </div>
         </div>
       </div>
+
+      {/* Alternate Actions for Display Device */}
+      {isDisplayMode && (
+        <div className="col-span-1 md:col-span-4 pixel-card" style={{ backgroundColor: "var(--day-warning)", color: "white" }}>
+          <h2 className="subtitle-pixel text-base mb-3">⚙️ ALTERNATE ACTIONS</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {currentPlayer && (
+              <button 
+                onClick={handleCompleteCurrentPhase} 
+                className="pixel-button text-sm font-bold"
+                style={{ backgroundColor: "white", color: "var(--day-warning)" }}
+              >
+                Complete Current Phase
+              </button>
+            )}
+            <button 
+              onClick={() => {
+                if (sessionId) {
+                  window.location.reload()
+                }
+              }}
+              className="pixel-button text-sm font-bold"
+              style={{ backgroundColor: "white", color: "var(--day-warning)" }}
+            >
+              Refresh Game State
+            </button>
+          </div>
+          <p className="text-xs mt-3 opacity-90">
+            Display device can perform alternate actions to manage the game. Host and players use their phones to play.
+          </p>
+        </div>
+      )}
 
       {/* Combined CURRENT TURN & GAME DASHBOARD */}
       <div className="col-span-1 md:col-span-4 pixel-card">
         <h2 className="subtitle-pixel text-base mb-4">GAME DASHBOARD</h2>
         
-        {currentPlayer && (
+          {currentPlayer && (
           <div className="mb-4 p-3 pixel-border border" style={{ backgroundColor: "var(--day-primary)", color: "white" }}>
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
               <div>
@@ -1224,8 +1292,8 @@ export default function GamePage() {
                 {lastRoll !== null && turnPhase !== "dice" && (
                   <p className="text-xs opacity-75 mt-1">Last roll: {lastRoll}</p>
                 )}
-              </div>
-            </div>
+        </div>
+      </div>
           </div>
         )}
 
@@ -1246,11 +1314,11 @@ export default function GamePage() {
             players.slice(0, 4).map((player, idx) => {
               const isCurrentPlayer = player.player_ID === currentPlayer?.player_ID
               const playerColor = TOKEN_COLORS[idx % TOKEN_COLORS.length]
-              return (
-                <div
-                  key={player.player_ID}
+                return (
+                  <div
+                    key={player.player_ID}
                   className="pixel-border border p-4"
-                  style={{
+                    style={{
                     minHeight: "200px",
                     backgroundColor: isCurrentPlayer ? "var(--day-primary)" : "var(--day-card)",
                     color: isCurrentPlayer ? "white" : "var(--day-fg)",
@@ -1283,18 +1351,18 @@ export default function GamePage() {
                   <div className="mb-3">
                     <p className="text-xs opacity-75 mb-1">Balance:</p>
                     <p className="font-bold" style={{ color: "var(--day-accent-2)" }}>
-                    ${player.balance?.toLocaleString?.() ?? player.balance}
+                        ${player.balance?.toLocaleString?.() ?? player.balance}
                   </p>
-                  </div>
+                    </div>
                   <div>
                     <p className="text-xs opacity-75 mb-2">Properties:</p>
                     <div className="min-h-16">
                       {renderPropertyIndicators(player.properties || [])}
-                    </div>
+                      </div>
                   </div>
-                </div>
-              )
-            })
+                  </div>
+                )
+              })
           )}
         </div>
 
@@ -1367,12 +1435,16 @@ export default function GamePage() {
                   </p>
                 </div>
           )}
-              <p className="text-xs text-gray-500">
-                Complete the current action before time runs out.
-              </p>
-              <button onClick={handleCompleteCurrentPhase} className="pixel-button text-xs w-full md:w-auto">
-                Complete Current Phase
-              </button>
+              {!isDisplayMode && (
+                <>
+                  <p className="text-xs text-gray-500">
+                    Complete the current action before time runs out.
+                  </p>
+                  <button onClick={handleCompleteCurrentPhase} className="pixel-button text-xs w-full md:w-auto">
+                    Complete Current Phase
+                  </button>
+                </>
+              )}
         </div>
       </div>
         )}
@@ -1381,7 +1453,7 @@ export default function GamePage() {
             <p className="text-sm text-gray-600">Waiting for players to join...</p>
                       </div>
                     )}
-                  </div>
+      </div>
 
       {/* Game Board */}
       <div className="col-span-1 md:col-span-4 pixel-card">

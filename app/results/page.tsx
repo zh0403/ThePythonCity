@@ -3,6 +3,10 @@
 import Link from "next/link"
 import { mockGameSessions } from "@/lib/mock-data"
 
+/**
+ * Results page - displays game end results
+ * TODO: Replace mock data with real session data from API
+ */
 export default function Results() {
   const session = mockGameSessions[0]
   const sortedPlayers = [...session.players].sort((a, b) => b.money - a.money)

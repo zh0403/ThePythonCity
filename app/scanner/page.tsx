@@ -1,7 +1,6 @@
 "use client"
 
-import { useCallback, useState, useEffect } from "react"
-import { useSearchParams } from "next/navigation"
+import { useCallback } from "react"
 import dynamic from "next/dynamic"
 
 type ScannerWrapperProps = {
@@ -38,17 +37,8 @@ const LazyScanner = dynamic(
 )
 
 export default function ScannerPage() {
-  const searchParams = useSearchParams()
-  const roomId = searchParams.get("roomId")
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
   const handleDecode = useCallback(
     (value: string) => {
-      // Send the scanned value back to the parent window
       if (window.opener && !window.opener.closed) {
         window.opener.postMessage({ type: "QR_SCANNED", data: value }, window.location.origin)
         window.close()
@@ -70,7 +60,6 @@ export default function ScannerPage() {
         <div className="flex items-center justify-between mb-3">
           <div>
             <p className="subtitle-pixel text-sm">Scan QR Code</p>
-            {roomId && <p className="text-xs text-gray-500">Room ID: {roomId}</p>}
           </div>
           <button onClick={handleClose} className="pixel-button px-3 py-1 text-xs">
             CLOSE
@@ -83,13 +72,7 @@ export default function ScannerPage() {
           <div className="absolute inset-0 flex items-center justify-center text-white z-10 pointer-events-none">
             <p className="text-lg font-bold">Open Your Camera</p>
           </div>
-          {mounted ? (
-            <LazyScanner onDecode={handleDecode} onError={() => {}} constraints={{ facingMode: "environment" }} />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center text-white z-10">
-              <p className="text-lg font-bold">Loading camera...</p>
-            </div>
-          )}
+          <LazyScanner onDecode={handleDecode} onError={() => {}} constraints={{ facingMode: "environment" }} />
         </div>
         <div className="flex justify-start">
           <p className="text-xs text-gray-500">Position the property card inside the frame.</p>

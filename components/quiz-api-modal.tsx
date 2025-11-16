@@ -35,22 +35,20 @@ export function QuizApiModal({
       try {
         setLoading(true)
         setError(null)
-        console.log(`[QuizModal] Fetching question for propertyId: ${propertyId}`)
         const res = await fetch(`/api/questions/${propertyId}`)
         const data = await res.json()
-        console.log(`[QuizModal] Response:`, { ok: res.ok, status: res.status, data })
         if (!res.ok) {
           const errorMsg = data?.message || "Failed to fetch question"
-          console.error(`[QuizModal] Error:`, errorMsg)
           throw new Error(errorMsg)
         }
         if (!data.question) {
           throw new Error("Question data is missing from response")
         }
         setQuestion(data.question)
-        console.log(`[QuizModal] Question loaded:`, data.question.question_ID)
       } catch (err: any) {
-        console.error(`[QuizModal] Failed to load question:`, err)
+        if (process.env.NODE_ENV === "development") {
+          console.error(`[QuizModal] Failed to load question:`, err)
+        }
         setQuestion(null)
         setError(err?.message || "Failed to load question")
       } finally {
@@ -175,8 +173,3 @@ export function QuizApiModal({
     </div>
   )
 }
-
-
-
-
-

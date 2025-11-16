@@ -1,8 +1,13 @@
 /**
  * Device role detection utilities for multi-device game architecture
+ * 
+ * Supports:
+ * - Display device: Shows virtual board and alternate actions (separate from host)
+ * - Host: Can play as regular player on their phone
+ * - Players: Regular players using phones
  */
 
-export type DeviceRole = "host" | "player" | "unknown"
+export type DeviceRole = "display" | "host" | "player" | "unknown"
 
 /**
  * Get current player ID from JWT token stored in localStorage
@@ -32,25 +37,41 @@ export function isHost(playerId: string | null, hostId: string | null): boolean 
 /**
  * Get device role based on player ID and session host ID
  */
-export function getDeviceRole(playerId: string | null, hostId: string | null): DeviceRole {
+export function getDeviceRole(playerId: string | null, hostId: string | null, viewParam: string | null): DeviceRole {
+  // Display device is determined by URL parameter, not by login
+  if (viewParam === "display") return "display"
+  
   if (!playerId) return "unknown"
   if (isHost(playerId, hostId)) return "host"
   return "player"
 }
 
 /**
- * Check if device should show central view (host) or player view
+ * Check if device should show display view (virtual board + alternate actions)
+ * Display view is separate from host - it's a dedicated device for showing the board
+ */
+export function shouldShowDisplayView(viewParam: string | null): boolean {
+  return viewParam === "display"
+}
+
+/**
+ * Check if device should show central view (legacy - for backward compatibility)
+ * Now redirects to display view logic
  */
 export function shouldShowCentralView(
   playerId: string | null,
   hostId: string | null,
   viewParam: string | null
 ): boolean {
-  // Manual override via URL parameter
+  // Display view (new mode - separate device for board display)
+  if (viewParam === "display") return true
+  
+  // Manual override via URL parameter (legacy)
   if (viewParam === "central") return true
   if (viewParam === "player") return false
   
-  // Auto-detect based on role
+  // Legacy: Auto-detect based on role (host shows central view)
+  // Note: In new architecture, host should play as player, use ?view=display for board
   return isHost(playerId, hostId)
 }
 
