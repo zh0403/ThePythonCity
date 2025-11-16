@@ -57,6 +57,11 @@ export function shouldShowDisplayView(viewParam: string | null): boolean {
 /**
  * Check if device should show central view (legacy - for backward compatibility)
  * Now redirects to display view logic
+ * 
+ * In the new architecture:
+ * - Host plays as regular player (sees player view by default)
+ * - Use ?view=display for dedicated display device
+ * - Use ?view=central for manual override (legacy)
  */
 export function shouldShowCentralView(
   playerId: string | null,
@@ -70,8 +75,8 @@ export function shouldShowCentralView(
   if (viewParam === "central") return true
   if (viewParam === "player") return false
   
-  // Legacy: Auto-detect based on role (host shows central view)
-  // Note: In new architecture, host should play as player, use ?view=display for board
-  return isHost(playerId, hostId)
+  // Default: All players (including host) see player view
+  // Host should use ?view=display on a separate device for board view
+  return false
 }
 
