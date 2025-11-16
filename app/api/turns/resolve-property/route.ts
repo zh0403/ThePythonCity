@@ -56,8 +56,8 @@ export async function POST(req: NextRequest) {
 
     const { data: ownership } = await supabase
       .from("player_properties")
-      .select("player_ID")
-      .eq("property_ID", propertyId)
+      .select("player_ID, houses, hotels")
+      .eq("property_ID", property.property_ID)
       .maybeSingle()
 
     if (!ownership) {
@@ -84,7 +84,30 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    const rent = Number(property.rent ?? 0)
+    // Calculate rent based on houses/hotels
+    // Adjusted multipliers for $1500 starting balance:
+    // 0 houses: base rent (1x)
+    // 1 house: 1.5x base rent
+    // 2 houses: 2x base rent
+    // 3 houses: 2.5x base rent
+    // 4 houses: 3x base rent
+    // Hotel: 5x base rent
+    const baseRent = Number(property.rent ?? 0)
+    const houses = ownership.houses ?? 0
+    const hotels = ownership.hotels ?? 0
+    
+    let rent = baseRent
+    if (hotels > 0) {
+      rent = baseRent * 5
+    } else if (houses === 4) {
+      rent = baseRent * 3
+    } else if (houses === 3) {
+      rent = baseRent * 2.5
+    } else if (houses === 2) {
+      rent = baseRent * 2
+    } else if (houses === 1) {
+      rent = baseRent * 1.5
+    }
 
     // Don't deduct rent yet - wait for quiz result
     // Rent will be processed after quiz (with 1.5x penalty if wrong)
