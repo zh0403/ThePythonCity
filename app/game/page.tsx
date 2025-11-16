@@ -1021,16 +1021,9 @@ export default function GamePage() {
       }
 
       // Handle non-interactive tiles (corners)
-      if (
-        tileDefinition &&
-        tileDefinition.type !== "property" &&
-        tileDefinition.type !== "railroad" &&
-        tileDefinition.type !== "utility" &&
-        tileDefinition.type !== "tax" &&
-        tileDefinition.type !== "chance"
-      ) {
-        logEvent(`Tile "${tileDefinition.name}" is not interactive. Turn will advance automatically.`)
-        await goToNextPlayer({ reason: `${actingPlayerName} landed on a passive tile.` })
+      if (tileDefinition && tileDefinition.type === "corner") {
+        logEvent(`${actingPlayerName} landed on "${tileDefinition.name}" (${tileDefinition.concept || "corner tile"}). Turn will advance automatically.`)
+        await goToNextPlayer({ reason: `${actingPlayerName} landed on ${tileDefinition.name}.` })
         setIsResolvingTile(false)
         return
       }

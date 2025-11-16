@@ -153,7 +153,8 @@ export function GameBoard({ players, currentPlayerId }: GameBoardProps) {
   const side1 = [...BOARD_TILES.slice(0, leftEnd)].reverse()
   const side2 = BOARD_TILES.slice(leftEnd, topEnd)
   const side3 = BOARD_TILES.slice(topEnd, rightEnd)
-  const side4 = [...BOARD_TILES.slice(rightEnd)].reverse()
+  // Bottom row: Don't reverse here, we'll render in reverse order instead
+  const side4 = BOARD_TILES.slice(rightEnd)
 
   return (
     <div
@@ -310,8 +311,8 @@ export function GameBoard({ players, currentPlayerId }: GameBoardProps) {
         })}
 
         {/* Side 4: Bottom row (right to left) */}
-        {side4.map((tile, idx) => {
-          // side4 is reversed so tiles render from right to left across the bottom
+        {side4.slice().reverse().map((tile, idx) => {
+          // Render in reverse order (right to left) by reversing the array before mapping
           if (tile.type === "corner") {
             // Corners are handled in their respective sides, skip here
             return null
