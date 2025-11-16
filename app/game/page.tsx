@@ -842,7 +842,15 @@ export default function GamePage() {
         { event: '*', schema: 'public', table: 'game_sessions', filter: `session_ID=eq.${sessionId}` },
         fetchAndUpdate
       )
-      .subscribe()
+      .subscribe((status) => {
+        if (process.env.NODE_ENV === "development") {
+          if (status === "SUBSCRIBED") {
+            logEvent("✅ Realtime subscription active")
+          } else if (status === "CHANNEL_ERROR") {
+            logEvent("❌ Realtime subscription error - using polling fallback")
+          }
+        }
+      })
 
     // Initial fetch after subscription is established
     setTimeout(fetchAndUpdate, 100)
