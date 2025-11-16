@@ -8,7 +8,8 @@
     "dev:network": "next dev -H 0.0.0.0",
     "lint": "eslint .",
     "start": "next start",
-    "generate-qr": "node scripts/generate-qr-images.js"
+    "generate-qr": "node scripts/generate-qr-images.js",
+    "generate-board": "node scripts/generate-gameboard-layout.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gameboard Layout - Printable</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    @media print {
+      @page {
+        size: A3 landscape;
+        margin: 0.5cm;
+      }
+      body {
+        margin: 0;
+        padding: 10px;
+        background: white;
+      }
+      .no-print {
+        display: none;
+      }
+      .board-container {
+        transform: scale(1);
+        page-break-inside: avoid;
+        max-width: 100%;
+        width: 100%;
+        margin: 0;
+      }
+      .tile-cell, .corner-tile {
+        page-break-inside: avoid;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .color-bar {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #f5f5f5;
+      padding: 20px;
+    }
+    
+    .header {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .header h1 {
+      margin-bottom: 10px;
+    }
+    
+    .header p {
+      color: #666;
+      margin: 5px 0;
+    }
+    
+    .board-container {
+      display: grid;
+      grid-template-columns: 100px repeat(13, 1fr) 100px;
+      grid-template-rows: 100px repeat(7, 1fr) 100px;
+      gap: 1px;
+      background: #1a1a1a;
+      padding: 3px;
+      max-width: 1200px;
+      margin: 0 auto;
+      border: 3px solid #1a1a1a;
+      aspect-ratio: 15 / 9;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    
+    .corner-tile {
+      grid-column: 1 / 2;
+      grid-row: 1 / 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      background-color: #6366f1;
+      color: #ffffff;
+      border: 3px solid #4f46e5;
+      font-size: 9px;
+      text-align: center;
+      font-weight: bold;
+      min-height: 100px;
+    }
+    
+    .corner-tile:nth-of-type(2) {
+      grid-column: 15 / 16;
+      grid-row: 1 / 2;
+    }
+    
+    .corner-tile:nth-of-type(3) {
+      grid-column: 1 / 2;
+      grid-row: 9 / 10;
+    }
+    
+    .corner-tile:nth-of-type(4) {
+      grid-column: 15 / 16;
+      grid-row: 9 / 10;
+    }
+    
+    .top-row {
+      grid-column: 2 / 15;
+      grid-row: 1 / 2;
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      gap: 1px;
+    }
+    
+    .bottom-row {
+      grid-column: 2 / 15;
+      grid-row: 9 / 10;
+      display: grid;
+      grid-template-columns: repeat(11, 1fr);
+      gap: 1px;
+      direction: rtl;
+    }
+    
+    /* Ensure tiles are properly sized */
+    .tile-cell, .corner-tile {
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    
+    .middle-section {
+      grid-column: 1 / 16;
+      grid-row: 2 / 9;
+      display: grid;
+      grid-template-columns: 100px 1fr 100px;
+      grid-template-rows: 1fr;
+      gap: 1px;
+    }
+    
+    .left-column {
+      grid-column: 1 / 2;
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      gap: 1px;
+      direction: rtl;
+    }
+    
+    .right-column {
+      grid-column: 3 / 4;
+      display: grid;
+      grid-template-rows: repeat(6, 1fr);
+      gap: 1px;
+    }
+    
+    .center-area {
+      grid-column: 2 / 3;
+      background: #f9fafb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px dashed #d1d5db;
+      min-height: 100%;
+    }
+    
+    .center-logo {
+      text-align: center;
+      padding: 15px;
+    }
+    
+    .center-logo h1 {
+      font-size: 28px;
+      color: #1a1a1a;
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+    
+    .center-logo p {
+      color: #666;
+      font-size: 12px;
+      margin: 4px 0;
+    }
+    
+    .tile-cell {
+      background: #ffffff;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 8px;
+      text-align: center;
+      min-height: 70px;
+      position: relative;
+      word-break: break-word;
+    }
+    
+    .color-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      z-index: 1;
+    }
+    
+    .tile-number {
+      font-weight: bold;
+      font-size: 9px;
+      margin-bottom: 3px;
+      color: #666;
+      z-index: 2;
+    }
+    
+    .tile-name {
+      font-weight: bold;
+      font-size: 10px;
+      margin-bottom: 2px;
+      line-height: 1.2;
+      z-index: 2;
+    }
+    
+    .tile-concept {
+      font-size: 8px;
+      color: #666;
+      margin-bottom: 2px;
+      font-style: italic;
+      line-height: 1.1;
+      z-index: 2;
+    }
+    
+    .tile-cost {
+      font-size: 9px;
+      color: #16a34a;
+      font-weight: bold;
+      margin-top: 3px;
+      z-index: 2;
+    }
+    
+    .tile-rent {
+      font-size: 8px;
+      color: #dc2626;
+      z-index: 2;
+    }
+    
+    .tile-type {
+      font-size: 7px;
+      color: #999;
+      margin-top: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      z-index: 2;
+    }
+    
+    .instructions {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 20px;
+      max-width: 1400px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    
+    .instructions h2 {
+      margin-bottom: 15px;
+    }
+    
+    .instructions ul {
+      margin-left: 20px;
+      line-height: 1.8;
+    }
+    
+    .instructions li {
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header no-print">
+    <h1>🎲 The Python City - Gameboard Layout</h1>
+    <p><strong>Print Instructions:</strong></p>
+    <ul style="margin-left: 20px; margin-top: 10px;">
+      <li>Click <strong>Ctrl+P</strong> (Windows) or <strong>Cmd+P</strong> (Mac) to print</li>
+      <li>Select "Print to PDF" or use a large format printer</li>
+      <li>Recommended paper size: <strong>A3 Landscape</strong> (11" x 17" or bigger)</li>
+      <li>Set margins to "Minimum" or "None"</li>
+      <li>Enable "Background graphics" in print settings</li>
+      <li>Set orientation to <strong>Landscape</strong></li>
+      <li>Scale: <strong>100%</strong> or "Fit to page"</li>
+      <li>After printing, cut out each tile and place QR codes on them</li>
+    </ul>
+  </div>
+  
+  
+    <div class="board-container">
+      <!-- Top-left corner (Start) -->
+      
+      <div class="corner-tile">
+        <div class="tile-number">#0</div>
+        <div class="tile-name">Run Code (Start)</div>
+        <div class="tile-concept">Starting point</div>
+      </div>
+    
+      
+      <!-- Top row (left to right) -->
+      <div class="top-row">
+        
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ec4899;">
+        <div class="color-bar" style="background-color: #ec4899;"></div>
+        <div class="tile-number">#9</div>
+        <div class="tile-name">For Loop Lane</div>
+        <div class="tile-concept">for loops</div>
+        <div class="tile-cost">$140</div>
+        <div class="tile-rent">$10</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ec4899;">
+        <div class="color-bar" style="background-color: #ec4899;"></div>
+        <div class="tile-number">#10</div>
+        <div class="tile-name">Range Road</div>
+        <div class="tile-concept">range() and iteration</div>
+        <div class="tile-cost">$140</div>
+        <div class="tile-rent">$10</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ec4899;">
+        <div class="color-bar" style="background-color: #ec4899;"></div>
+        <div class="tile-number">#11</div>
+        <div class="tile-name">Iterate Avenue</div>
+        <div class="tile-concept">Loop examples</div>
+        <div class="tile-cost">$160</div>
+        <div class="tile-rent">$12</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ea580c;">
+        <div class="color-bar" style="background-color: #ea580c;"></div>
+        <div class="tile-number">#12</div>
+        <div class="tile-name">While Way</div>
+        <div class="tile-concept">while loops</div>
+        <div class="tile-cost">$180</div>
+        <div class="tile-rent">$14</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ea580c;">
+        <div class="color-bar" style="background-color: #ea580c;"></div>
+        <div class="tile-number">#13</div>
+        <div class="tile-name">Condition Circle</div>
+        <div class="tile-concept">Loop condition logic</div>
+        <div class="tile-cost">$180</div>
+        <div class="tile-rent">$14</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ea580c;">
+        <div class="color-bar" style="background-color: #ea580c;"></div>
+        <div class="tile-number">#14</div>
+        <div class="tile-name">Loop Control Court</div>
+        <div class="tile-concept">Loop control flow</div>
+        <div class="tile-cost">$200</div>
+        <div class="tile-rent">$16</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #f3f4f6; color: #1a1a1a; border: 2px solid #9ca3af;">
+        
+        <div class="tile-number">#15</div>
+        <div class="tile-name">Debug Card</div>
+        <div class="tile-concept">Random event</div>
+        
+        
+        <div class="tile-type">CHANCE</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #dc2626;">
+        <div class="color-bar" style="background-color: #dc2626;"></div>
+        <div class="tile-number">#16</div>
+        <div class="tile-name">Break Boulevard</div>
+        <div class="tile-concept">Loop break control</div>
+        <div class="tile-cost">$200</div>
+        <div class="tile-rent">$16</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #dc2626;">
+        <div class="color-bar" style="background-color: #dc2626;"></div>
+        <div class="tile-number">#17</div>
+        <div class="tile-name">Continue Crescent</div>
+        <div class="tile-concept">Skip iteration control</div>
+        <div class="tile-cost">$220</div>
+        <div class="tile-rent">$18</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #f59e0b;">
+        <div class="color-bar" style="background-color: #f59e0b;"></div>
+        <div class="tile-number">#18</div>
+        <div class="tile-name">Pass Park</div>
+        <div class="tile-concept">Placeholder statements</div>
+        <div class="tile-cost">$220</div>
+        <div class="tile-rent">$18</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #f59e0b;">
+        <div class="color-bar" style="background-color: #f59e0b;"></div>
+        <div class="tile-number">#19</div>
+        <div class="tile-name">Nested Loop Tower</div>
+        <div class="tile-concept">Nested loop logic</div>
+        <div class="tile-cost">$240</div>
+        <div class="tile-rent">$20</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #f3f4f6; color: #1a1a1a; border: 2px solid #6b7280;">
+        
+        <div class="tile-number">#20</div>
+        <div class="tile-name">Code Path B</div>
+        <div class="tile-concept">2nd loop path</div>
+        <div class="tile-cost">$200</div>
+        <div class="tile-rent">$25</div>
+        <div class="tile-type">RAILROAD</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #16a34a;">
+        <div class="color-bar" style="background-color: #16a34a;"></div>
+        <div class="tile-number">#21</div>
+        <div class="tile-name">Try Lane</div>
+        <div class="tile-concept">try-except concept</div>
+        <div class="tile-cost">$260</div>
+        <div class="tile-rent">$22</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #6366f1; color: #ffffff; border: 3px solid #4f46e5;">
+        
+        <div class="tile-number">#22</div>
+        <div class="tile-name">Code Review Break (Free Parking)</div>
+        <div class="tile-concept">Rest space</div>
+        
+        
+        
+      </div>
+    
+      </div>
+      
+      <!-- Top-right corner (Free Parking) -->
+      
+      <div class="corner-tile">
+        <div class="tile-number">#22</div>
+        <div class="tile-name">Code Review Break (Free Parking)</div>
+        <div class="tile-concept">Rest space</div>
+      </div>
+    
+      
+      <!-- Middle section -->
+      <div class="middle-section">
+        <!-- Left column (top to bottom, excluding corners) -->
+        <div class="left-column">
+          
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #92400e;">
+        <div class="color-bar" style="background-color: #92400e;"></div>
+        <div class="tile-number">#1</div>
+        <div class="tile-name">If Street</div>
+        <div class="tile-concept">if condition basics</div>
+        <div class="tile-cost">$60</div>
+        <div class="tile-rent">$2</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #92400e;">
+        <div class="color-bar" style="background-color: #92400e;"></div>
+        <div class="tile-number">#2</div>
+        <div class="tile-name">Else Avenue</div>
+        <div class="tile-concept">else branch</div>
+        <div class="tile-cost">$60</div>
+        <div class="tile-rent">$4</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #2563eb;">
+        <div class="color-bar" style="background-color: #2563eb;"></div>
+        <div class="tile-number">#3</div>
+        <div class="tile-name">Elif Road</div>
+        <div class="tile-concept">Multiple conditions</div>
+        <div class="tile-cost">$100</div>
+        <div class="tile-rent">$6</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #fee2e2; color: #1a1a1a; border: 2px solid #ef4444;">
+        
+        <div class="tile-number">#4</div>
+        <div class="tile-name">Syntax Tax</div>
+        <div class="tile-concept">Pay fine for missing colon</div>
+        
+        
+        <div class="tile-type">TAX</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #2563eb;">
+        <div class="color-bar" style="background-color: #2563eb;"></div>
+        <div class="tile-number">#5</div>
+        <div class="tile-name">Boolean Boulevard</div>
+        <div class="tile-concept">Boolean logic</div>
+        <div class="tile-cost">$100</div>
+        <div class="tile-rent">$6</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #2563eb;">
+        <div class="color-bar" style="background-color: #2563eb;"></div>
+        <div class="tile-number">#6</div>
+        <div class="tile-name">Comparison Court</div>
+        <div class="tile-concept">Comparison operators</div>
+        <div class="tile-cost">$120</div>
+        <div class="tile-rent">$8</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #2563eb;">
+        <div class="color-bar" style="background-color: #2563eb;"></div>
+        <div class="tile-number">#7</div>
+        <div class="tile-name">Logic Lane</div>
+        <div class="tile-concept">Logical operators</div>
+        <div class="tile-cost">$130</div>
+        <div class="tile-rent">$10</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+        </div>
+        
+        <!-- Center area -->
+        <div class="center-area">
+          <div class="center-logo">
+            <h1>THE PYTHON CITY</h1>
+            <p>Monopoly Game Board</p>
+            <p style="font-size: 12px; margin-top: 10px;">Print this layout to create your physical board</p>
+            <p style="font-size: 10px; margin-top: 5px; color: #999;">44 Tiles Total</p>
+          </div>
+        </div>
+        
+        <!-- Right column (top to bottom, excluding corners) -->
+        <div class="right-column">
+          
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #16a34a;">
+        <div class="color-bar" style="background-color: #16a34a;"></div>
+        <div class="tile-number">#24</div>
+        <div class="tile-name">Finally Court</div>
+        <div class="tile-concept">final block handling</div>
+        <div class="tile-cost">$280</div>
+        <div class="tile-rent">$24</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #7c3aed;">
+        <div class="color-bar" style="background-color: #7c3aed;"></div>
+        <div class="tile-number">#25</div>
+        <div class="tile-name">Function Freeway</div>
+        <div class="tile-concept">Functions in flow control</div>
+        <div class="tile-cost">$300</div>
+        <div class="tile-rent">$26</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #7c3aed;">
+        <div class="color-bar" style="background-color: #7c3aed;"></div>
+        <div class="tile-number">#26</div>
+        <div class="tile-name">Recursion Road</div>
+        <div class="tile-concept">Recursive logic</div>
+        <div class="tile-cost">$300</div>
+        <div class="tile-rent">$26</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #f3f4f6; color: #1a1a1a; border: 2px solid #9ca3af;">
+        
+        <div class="tile-number">#27</div>
+        <div class="tile-name">Memory Resource</div>
+        <div class="tile-concept">Second utility property</div>
+        <div class="tile-cost">$150</div>
+        <div class="tile-rent">$25</div>
+        <div class="tile-type">UTILITY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #7c3aed;">
+        <div class="color-bar" style="background-color: #7c3aed;"></div>
+        <div class="tile-number">#28</div>
+        <div class="tile-name">Control Flow Plaza</div>
+        <div class="tile-concept">End-game mastery concept</div>
+        <div class="tile-cost">$350</div>
+        <div class="tile-rent">$35</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #7c3aed;">
+        <div class="color-bar" style="background-color: #7c3aed;"></div>
+        <div class="tile-number">#29</div>
+        <div class="tile-name">Python Central</div>
+        <div class="tile-concept">Final (highest) property</div>
+        <div class="tile-cost">$400</div>
+        <div class="tile-rent">$50</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #6366f1; color: #ffffff; border: 3px solid #4f46e5;">
+        
+        <div class="tile-number">#30</div>
+        <div class="tile-name">Infinite Loop (Go To Jail)</div>
+        <div class="tile-concept">Forced reset corner</div>
+        
+        
+        
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #7c3aed;">
+        <div class="color-bar" style="background-color: #7c3aed;"></div>
+        <div class="tile-number">#31</div>
+        <div class="tile-name">Try-Except Expressway</div>
+        <div class="tile-concept">Combined flow handling</div>
+        <div class="tile-cost">$320</div>
+        <div class="tile-rent">$28</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+        </div>
+      </div>
+      
+      <!-- Bottom-left corner (Jail - shared with left column end) -->
+      
+      <div class="corner-tile">
+        <div class="tile-number">#8</div>
+        <div class="tile-name">Syntax Error (Jail)</div>
+        <div class="tile-concept">Just visiting / In jail</div>
+      </div>
+    
+      
+      <!-- Bottom row (right to left) -->
+      <div class="bottom-row">
+        
+      <div class="tile-cell" style="background-color: #fee2e2; color: #1a1a1a; border: 2px solid #ef4444;">
+        
+        <div class="tile-number">#43</div>
+        <div class="tile-name">Complexity Tax</div>
+        <div class="tile-concept">Pay fine for over-engineering</div>
+        
+        
+        <div class="tile-type">TAX</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #dc2626;">
+        <div class="color-bar" style="background-color: #dc2626;"></div>
+        <div class="tile-number">#42</div>
+        <div class="tile-name">Iterator Island</div>
+        <div class="tile-concept">Iterator protocol</div>
+        <div class="tile-cost">$250</div>
+        <div class="tile-rent">$21</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #dc2626;">
+        <div class="color-bar" style="background-color: #dc2626;"></div>
+        <div class="tile-number">#41</div>
+        <div class="tile-name">Comprehension Court</div>
+        <div class="tile-concept">List comprehensions</div>
+        <div class="tile-cost">$230</div>
+        <div class="tile-rent">$19</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ea580c;">
+        <div class="color-bar" style="background-color: #ea580c;"></div>
+        <div class="tile-number">#40</div>
+        <div class="tile-name">Yield Yard</div>
+        <div class="tile-concept">Generator yield</div>
+        <div class="tile-cost">$210</div>
+        <div class="tile-rent">$17</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ea580c;">
+        <div class="color-bar" style="background-color: #ea580c;"></div>
+        <div class="tile-number">#39</div>
+        <div class="tile-name">Async Avenue</div>
+        <div class="tile-concept">Async/await patterns</div>
+        <div class="tile-cost">$190</div>
+        <div class="tile-rent">$15</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #f3f4f6; color: #1a1a1a; border: 2px solid #6b7280;">
+        
+        <div class="tile-number">#38</div>
+        <div class="tile-name">Code Path D</div>
+        <div class="tile-concept">4th path property</div>
+        <div class="tile-cost">$200</div>
+        <div class="tile-rent">$25</div>
+        <div class="tile-type">RAILROAD</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ec4899;">
+        <div class="color-bar" style="background-color: #ec4899;"></div>
+        <div class="tile-number">#37</div>
+        <div class="tile-name">Context Manager</div>
+        <div class="tile-concept">with statements</div>
+        <div class="tile-cost">$170</div>
+        <div class="tile-rent">$14</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #ec4899;">
+        <div class="color-bar" style="background-color: #ec4899;"></div>
+        <div class="tile-number">#36</div>
+        <div class="tile-name">Decorator Drive</div>
+        <div class="tile-concept">Function decorators</div>
+        <div class="tile-cost">$150</div>
+        <div class="tile-rent">$12</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #92400e;">
+        <div class="color-bar" style="background-color: #92400e;"></div>
+        <div class="tile-number">#35</div>
+        <div class="tile-name">Lambda Lane</div>
+        <div class="tile-concept">Lambda functions</div>
+        <div class="tile-cost">$70</div>
+        <div class="tile-rent">$5</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #f3f4f6; color: #1a1a1a; border: 2px solid #9ca3af;">
+        
+        <div class="tile-number">#34</div>
+        <div class="tile-name">Debug Card</div>
+        <div class="tile-concept">Random event</div>
+        
+        
+        <div class="tile-type">CHANCE</div>
+      </div>
+    
+      <div class="tile-cell" style="background-color: #ffffff; color: #1a1a1a; border: 3px solid #92400e;">
+        <div class="color-bar" style="background-color: #92400e;"></div>
+        <div class="tile-number">#33</div>
+        <div class="tile-name">Generator Grove</div>
+        <div class="tile-concept">Generator expressions</div>
+        <div class="tile-cost">$80</div>
+        <div class="tile-rent">$6</div>
+        <div class="tile-type">PROPERTY</div>
+      </div>
+    
+      </div>
+      
+      <!-- Bottom-right corner (Start - shared with left column start) -->
+      
+      <div class="corner-tile">
+        <div class="tile-number">#0</div>
+        <div class="tile-name">Run Code (Start)</div>
+        <div class="tile-concept">Starting point</div>
+      </div>
+    
+    </div>
+  
+  
+  <div class="instructions no-print">
+    <h2>📋 Setup Instructions</h2>
+    <ul>
+      <li>Print this layout on large paper (A3 or 11"x17" recommended)</li>
+      <li>Cut out each tile along the borders</li>
+      <li>Print QR codes from <code>qr-codes/index.html</code></li>
+      <li>Attach QR codes to the corresponding tiles</li>
+      <li>Arrange tiles in a square formation following the layout</li>
+      <li>Use the tile numbers (#0-#43) to match QR codes correctly</li>
+      <li>The board should form a complete square with corners at the four corners</li>
+    </ul>
+  </div>
+</body>
+</html>
+  
