@@ -32,7 +32,7 @@ A hybrid physical + virtual Monopoly-style board game that teaches Python progra
 
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/zh0403/ThePythonCity.git
    cd ThePythonCity
    ```
 
