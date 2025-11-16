@@ -14,6 +14,7 @@ import { TOKEN_COLORS } from "@/components/player-token"
 import { PlayerView } from "@/components/player-view"
 import { getCurrentPlayerId, shouldShowCentralView, shouldShowDisplayView } from "@/lib/device-role"
 import { BOARD_TILES, TOTAL_TILES } from "@/lib/board-tiles"
+import { validateUserAndLogoutIfInvalid } from "@/lib/auth-utils"
 
 type PropertyResolution =
   | {
@@ -434,6 +435,14 @@ export default function GamePage() {
   // Detect device role and determine view (only once, or when viewParam changes)
   const viewDeterminedRef = useRef(false)
   const sessionIdForViewRef = useRef<string | null>(null)
+
+  // Validate user exists in database on mount (only for player mode, not display mode)
+  useEffect(() => {
+    const isDisplayMode = shouldShowDisplayView(viewParam)
+    if (!isDisplayMode) {
+      validateUserAndLogoutIfInvalid()
+    }
+  }, [viewParam])
 
   useEffect(() => {
     // Track session ID to only determine view once per session

@@ -238,6 +238,7 @@ Tile numbers range from 0-43, wrapping around the board.
 - Row Level Security (RLS) policies in Supabase
 - Input validation with Zod schemas
 - Protected API routes
+- **Auto-logout**: If a user is deleted from the database, they are automatically logged out on next page load
 
 ## 🤝 Contributing
 

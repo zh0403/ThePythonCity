@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useState, useEffect } from "react"
+import { validateUserAndLogoutIfInvalid, clearAuthTokens } from "@/lib/auth-utils"
 
 type ProfileData = {
   player: {
@@ -40,6 +41,11 @@ export default function Profile() {
   const [success, setSuccess] = useState("")
   const [profileData, setProfileData] = useState<ProfileData | null>(null)
   const [editForm, setEditForm] = useState({ username: "", email: "" })
+
+  // Validate user exists in database on mount
+  useEffect(() => {
+    validateUserAndLogoutIfInvalid()
+  }, [])
 
   useEffect(() => {
     ;(async () => {
@@ -139,10 +145,12 @@ export default function Profile() {
       await fetch("/api/auth/logout", { method: "POST" })
     } catch (err) {
       // Continue even if API call fails
-      console.error("Logout API error:", err)
+      if (process.env.NODE_ENV === "development") {
+        console.error("Logout API error:", err)
+      }
     } finally {
-      // Clear client-side storage
-      localStorage.removeItem("token")
+      // Clear all auth tokens
+      clearAuthTokens()
       sessionStorage.clear()
       // Redirect to login
       window.location.href = "/login"

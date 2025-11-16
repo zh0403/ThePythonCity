@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTheme } from "./theme-provider"
 import { useEffect, useState } from "react"
+import { clearAuthTokens } from "@/lib/auth-utils"
 
 export function Navbar() {
   const pathname = usePathname()
@@ -66,6 +67,19 @@ export function Navbar() {
           <Link href="/profile" className="pixel-button text-xs">
             PROFILE
           </Link>
+          <button
+            onClick={async () => {
+              try {
+                await fetch("/api/auth/logout", { method: "POST" })
+              } catch {}
+              clearAuthTokens()
+              window.location.href = "/login"
+            }}
+            className="pixel-button text-xs"
+            title="Logout"
+          >
+            LOGOUT
+          </button>
           <button onClick={toggleTheme} className="pixel-button text-xs">
             {theme === "light" ? "🌙 NIGHT" : "☀️ DAY"}
           </button>

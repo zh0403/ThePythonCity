@@ -4,6 +4,7 @@ import type React from "react"
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
+import { validateUserAndLogoutIfInvalid } from "@/lib/auth-utils"
 
 export default function Dashboard() {
   const [sessionCode, setSessionCode] = useState("")
@@ -15,6 +16,11 @@ export default function Dashboard() {
     accuracy: number
   } | null>(null)
   const [loadingStats, setLoadingStats] = useState(true)
+
+  // Validate user exists in database on mount
+  useEffect(() => {
+    validateUserAndLogoutIfInvalid()
+  }, [])
 
   useEffect(() => {
     // Attempt to read username from JWT payload if stored locally

@@ -5,6 +5,7 @@ import { useEffect, useState, useRef, useCallback } from "react"
 import { getBrowserSupabase } from "@/lib/supabase"
 import { useRouter, useSearchParams } from "next/navigation"
 import { RoomQRCode } from "@/components/room-qr-code"
+import { validateUserAndLogoutIfInvalid } from "@/lib/auth-utils"
 
 const serializePlayers = (list: any[]) =>
   JSON.stringify(
@@ -70,6 +71,11 @@ export default function Lobby() {
       hostSnapshotRef.current = normalizedHost
       setHostId(normalizedHost)
     }
+  }, [])
+
+  // Validate user exists in database on mount
+  useEffect(() => {
+    validateUserAndLogoutIfInvalid()
   }, [])
 
   useEffect(() => {
