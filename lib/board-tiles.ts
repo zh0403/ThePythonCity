@@ -1,5 +1,21 @@
+/**
+ * The Python City - Board Tile Definitions
+ * 
+ * This file defines all 44 tiles on the game board, including their types,
+ * properties, and visual characteristics. This is the single source of truth
+ * for board layout and tile data.
+ * 
+ * @module board-tiles
+ */
+
+/**
+ * Types of tiles on the board
+ */
 export type TileType = "corner" | "property" | "chance" | "tax" | "utility" | "railroad"
 
+/**
+ * Color groups for property tiles (used for visual grouping and monopoly rules)
+ */
 export type ColorGroup =
   | "brown"
   | "light-blue"
@@ -11,13 +27,23 @@ export type ColorGroup =
   | "dark-blue"
   | null
 
+/**
+ * Represents a single tile on the game board
+ */
 export interface BoardTile {
-  tileNumber: number // 0-43 (44 tiles total, wraps from 43 back to 0)
+  /** Tile number (0-43, 44 tiles total, wraps from 43 back to 0) */
+  tileNumber: number
+  /** Type of tile (corner, property, chance, tax, utility, railroad) */
   type: TileType
+  /** Display name of the tile */
   name: string
+  /** Python concept associated with this tile (for properties) */
   concept?: string
+  /** Color group for property tiles */
   colorGroup?: ColorGroup
+  /** Purchase cost (for properties) */
   cost?: number
+  /** Base rent amount (for properties) */
   rent?: number
 }
 

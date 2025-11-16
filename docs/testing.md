@@ -1,21 +1,26 @@
-# Testing on Phone - Quick Guide
+# Testing Guide
 
-## Method 1: Using Local Network (Recommended)
+This guide covers testing The Python City game on mobile devices and across multiple devices.
 
-### Step 1: Start Dev Server with Network Access
+## Testing on Mobile Devices
+
+### Method 1: Using Local Network (Recommended)
+
+#### Step 1: Start Dev Server with Network Access
 
 Run the dev server so it's accessible from your local network:
+
+```bash
+pnpm dev:network
+```
+
+Or manually:
 
 ```bash
 pnpm dev -- -H 0.0.0.0
 ```
 
-Or use the updated script:
-```bash
-pnpm dev:network
-```
-
-### Step 2: Find Your Computer's IP Address
+#### Step 2: Find Your Computer's IP Address
 
 **Windows:**
 ```bash
@@ -33,11 +38,11 @@ ip addr show
 ```
 Look for `inet` address (usually starts with 192.168.x.x or 10.x.x.x)
 
-### Step 3: Connect Phone to Same WiFi Network
+#### Step 3: Connect Phone to Same WiFi Network
 
 Make sure your phone is connected to the **same WiFi network** as your computer.
 
-### Step 4: Access from Phone
+#### Step 4: Access from Phone
 
 Open your phone's browser and go to:
 ```
@@ -46,7 +51,7 @@ http://YOUR_IP_ADDRESS:3000
 
 For example: `http://192.168.1.100:3000`
 
-### Step 5: Test Features
+#### Step 5: Test Features
 
 1. **QR Code Scanner**: Test camera access
 2. **Player View**: Test on phone browser
@@ -63,6 +68,8 @@ If you want to test from a different network:
 2. Start your dev server: `pnpm dev`
 3. In another terminal, run: `ngrok http 3000`
 4. Use the ngrok URL on your phone
+
+**Note**: ngrok provides HTTPS, which is required for camera access in some browsers.
 
 ---
 
@@ -103,6 +110,13 @@ If you want to test from a different network:
 
 3. **Test on Different Browser**: Try Chrome, Safari, Firefox
 
+### QR Scanner Issues?
+
+1. **Camera Permission**: Ensure browser has camera access
+2. **HTTPS**: Some browsers require HTTPS for camera access
+3. **Browser Compatibility**: Test on different browsers
+4. **Lighting**: Ensure good lighting for QR code scanning
+
 ---
 
 ## Quick Test Checklist
@@ -117,6 +131,7 @@ If you want to test from a different network:
 - [ ] Input fields work properly
 - [ ] Can join game from phone
 - [ ] Can scan QR codes
+- [ ] Multiplayer sync works across devices
 
 ---
 
@@ -132,3 +147,65 @@ Your IP will look like one of these:
 - `127.0.0.1` (localhost - won't work from phone)
 - `localhost` (won't work from phone)
 
+---
+
+## Multi-Device Testing
+
+### Testing Game Flow
+
+1. **Host Device**: Create a game session (laptop/tablet)
+2. **Player Devices**: Join the session from phones
+3. **Test Turn Flow**: 
+   - Player 1 rolls dice
+   - Player 1 moves and scans QR
+   - Verify turn passes to Player 2
+   - Repeat for all players
+
+### Testing Real-time Sync
+
+1. Open game on multiple devices
+2. Perform an action on one device
+3. Verify other devices update automatically
+4. Test with 2-4 players simultaneously
+
+### Testing QR Code Scanning
+
+1. Print QR codes from `qr-codes/` directory
+2. Test scanning from different angles
+3. Test in different lighting conditions
+4. Verify correct tile number is detected
+
+---
+
+## Performance Testing
+
+- Test with 2, 3, and 4 players
+- Test on slow network connections
+- Test with multiple simultaneous actions
+- Monitor for lag or sync issues
+
+---
+
+## Browser Compatibility
+
+Tested browsers:
+- ✅ Chrome (Android/iOS)
+- ✅ Safari (iOS)
+- ✅ Firefox (Android)
+- ⚠️ Edge (may have camera issues)
+
+---
+
+## Common Issues
+
+**Issue**: "Failed to fetch" errors
+- **Solution**: Check network connection, verify server is running
+
+**Issue**: Camera not opening
+- **Solution**: Check browser permissions, try HTTPS (ngrok)
+
+**Issue**: Turn not advancing
+- **Solution**: Check browser console for errors, verify API calls
+
+**Issue**: Real-time updates not syncing
+- **Solution**: Check Supabase connection, verify subscriptions are active
