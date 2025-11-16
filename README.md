@@ -54,10 +54,14 @@ A hybrid physical + virtual Monopoly-style board game that teaches Python progra
 
 4. **Set up the database**
    
-   See [Database Setup](./docs/database-setup.md) for detailed instructions. Run the SQL schema in your Supabase SQL Editor:
-   ```bash
-   # The complete schema is in supabase/schema.sql
-   ```
+   - Log in to your Supabase dashboard
+   - Navigate to **SQL Editor** in the left sidebar
+   - Click **New Query**
+   - Open `supabase/schema.sql` from this repository
+   - Copy the entire contents and paste into the SQL Editor
+   - Click **Run** or press `Ctrl+Enter` (Windows) / `Cmd+Enter` (Mac)
+   - Verify all 7 tables are created in the **Table Editor**:
+     - `players`, `game_sessions`, `user_game_sessions`, `properties`, `player_properties`, `questions`, `answers`
 
 5. **Seed the database (optional)**
    
@@ -133,11 +137,9 @@ ThePythonCity/
 │   ├── supabase.ts        # Supabase client
 │   └── ...
 ├── supabase/              # Database files
-│   ├── schema.sql         # Complete database schema
-│   └── migrations/        # Database migrations
-├── scripts/               # Utility scripts
-│   └── generate-qr-images.js  # QR code generator
-└── docs/                  # Documentation
+│   └── schema.sql         # Complete database schema
+└── scripts/               # Utility scripts
+    └── generate-qr-images.js  # QR code generator
 ```
 
 ### Available Scripts
@@ -176,30 +178,47 @@ This creates:
 
 See [scripts/README.md](./scripts/README.md) for detailed instructions.
 
-## 🧪 Testing
+## 🧪 Testing on Mobile Devices
 
-### Testing on Mobile Devices
+### Method 1: Using Local Network (Recommended)
 
-1. Start dev server with network access:
+1. **Start dev server with network access:**
    ```bash
    pnpm dev:network
    ```
 
-2. Find your computer's IP address:
-   - Windows: `ipconfig`
-   - Mac/Linux: `ifconfig`
+2. **Find your computer's IP address:**
+   - **Windows:** `ipconfig` (look for "IPv4 Address")
+   - **Mac/Linux:** `ifconfig` or `ip addr show` (look for `inet` address)
 
-3. Connect phone to same WiFi network
+3. **Connect phone to same WiFi network**
 
-4. Open `http://YOUR_IP:3000` on your phone
+4. **Access from phone:**
+   ```
+   http://YOUR_IP_ADDRESS:3000
+   ```
+   Example: `http://192.168.1.100:3000`
 
-See [docs/testing.md](./docs/testing.md) for more details.
+5. **Test features:**
+   - QR Code Scanner (camera access)
+   - Player View on phone browser
+   - Central View on computer/tablet
+   - Multi-device synchronization
 
-## 📚 Documentation
+### Troubleshooting
 
-- [Architecture Overview](./docs/architecture.md) - System design and architecture
-- [Database Setup](./docs/database-setup.md) - Database schema and setup guide
-- [Testing Guide](./docs/testing.md) - Testing on mobile devices
+**Can't access from phone?**
+- Check firewall settings (allow Node.js through firewall)
+- Verify both devices are on the same WiFi network
+- Use correct IP address (192.168.x.x or 10.x.x.x, NOT 127.0.0.1)
+
+**Camera not working?**
+- Some browsers require HTTPS for camera access
+- Use ngrok for HTTPS: `ngrok http 3000`
+- Allow camera permissions when prompted
+
+## 📚 Additional Documentation
+
 - [QR Code Generation](./scripts/README.md) - QR code generation guide
 
 ## 🎯 Game Board
